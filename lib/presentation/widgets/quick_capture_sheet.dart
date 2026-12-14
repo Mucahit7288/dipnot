@@ -5,10 +5,13 @@ import 'package:intl/intl.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/logical_date.dart';
+import '../../data/capture/voice_dictation_service.dart';
+import '../../domain/models/note.dart';
 import '../../domain/models/source.dart';
 import '../../domain/models/task.dart';
 import '../providers/app_providers.dart';
 import 'notification_permission_sheet.dart';
+import 'ocr_capture_sheet.dart';
 
 enum _CaptureMode { note, task }
 
@@ -55,6 +58,10 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
 
   String _selectedSourceId = kGeneralSourceId;
   bool _dueImmediately = false;
+  CaptureMethod _captureMethod = CaptureMethod.text;
+  final VoiceDictationService _voiceService = VoiceDictationService();
+  bool _isDictating = false;
+  String _voiceBaseText = '';
   RepeatType _repeatType = RepeatType.none;
   final Set<int> _repeatDays = {1, 3, 5};
   String? _reminderTime;
@@ -77,6 +84,7 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
 
   @override
   void dispose() {
+    _voiceService.cancel();
     _contentController.dispose();
     _reflectionController.dispose();
     _pageController.dispose();
@@ -212,6 +220,7 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
             reflection: _reflectionController.text.trim(),
             pageNumber: _pageController.text.trim(),
             tags: _parseTags(_tagsController.text),
+            captureMethod: _captureMethod,
             todayKey: todayKey,
             dueImmediately: _dueImmediately,
           );
@@ -273,10 +282,60 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
     }
   }
 
-  void _showPlannedPhaseHint(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature Faz 4 ile eklenecek')),
+  Future<void> _openOcrScanner() async {
+    final scanned = await showOcrCaptureSheet(context);
+    if (scanned == null || scanned.trim().isEmpty || !mounted) return;
+    setState(() {
+      _mode = _CaptureMode.note;
+      _captureMethod = CaptureMethod.ocr;
+      final existing = _contentController.text.trim();
+      _contentController.text =
+          existing.isEmpty ? scanned : '$existing\n\n$scanned';
+    });
+  }
+
+  Future<void> _toggleVoiceDictation() async {
+    if (_isDictating) {
+      await _voiceService.stop();
+      if (mounted) setState(() => _isDictating = false);
+      return;
+    }
+
+    _voiceBaseText = _contentController.text.trim();
+    final started = await _voiceService.startListening(
+      onResult: (words, isFinal) {
+        if (!mounted) return;
+        setState(() {
+          _mode = _CaptureMode.note;
+          _captureMethod = CaptureMethod.voice;
+          final combined = _voiceBaseText.isEmpty
+              ? words
+              : '$_voiceBaseText $words'.trim();
+          _contentController.text = combined;
+          if (isFinal) {
+            _isDictating = false;
+          }
+        });
+      },
     );
+
+    if (!mounted) return;
+    if (!started) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sesli dikte için mikrofon izni gerekli veya cihazda konuşma tanıma servisi kullanılamıyor.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      _mode = _CaptureMode.note;
+      _captureMethod = CaptureMethod.voice;
+      _isDictating = true;
+    });
   }
 
   @override
@@ -325,28 +384,50 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
                 avatar: Icon(
                   Icons.document_scanner_outlined,
                   size: 16,
-                  color: palette.textSecondary,
+                  color: palette.accent,
                 ),
-                label: Text(
-                  'Kamera OCR (Faz 4)',
-                  style: TextStyle(color: palette.textSecondary),
-                ),
-                onPressed: () => _showPlannedPhaseHint('Kamera OCR'),
+                label: const Text('Kamera OCR'),
+                onPressed: _openOcrScanner,
               ),
               ActionChip(
                 avatar: Icon(
-                  Icons.mic_none,
+                  _isDictating ? Icons.stop_circle_outlined : Icons.mic_none,
                   size: 16,
-                  color: palette.textSecondary,
+                  color: _isDictating ? palette.onAccent : palette.accent,
                 ),
+                backgroundColor: _isDictating ? palette.accent : null,
                 label: Text(
-                  'Sesli Dikte (Faz 4)',
-                  style: TextStyle(color: palette.textSecondary),
+                  _isDictating ? 'Dinleniyor · Durdur' : 'Sesli Dikte',
+                  style: TextStyle(
+                    color: _isDictating ? palette.onAccent : null,
+                  ),
                 ),
-                onPressed: () => _showPlannedPhaseHint('Sesli dikte'),
+                onPressed: _toggleVoiceDictation,
               ),
             ],
           ),
+          if (_isDictating) ...[
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: palette.accent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: palette.accent.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.graphic_eq, color: palette.accent, size: 18),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Türkçe sesli dikte açık — konuşmaya başlayabilirsin...',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           if (_mode == _CaptureMode.note) ...[
             Row(
