@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/source_colors.dart';
 import '../../domain/models/source.dart';
 import '../providers/app_providers.dart';
 import '../widgets/note_card.dart';
+import '../widgets/source_form_dialog.dart';
 
 enum _LibrarySegment { sources, archive }
 
@@ -24,60 +26,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
-  }
-
-  Future<void> _showCreateSourceDialog() async {
-    final titleCtrl = TextEditingController();
-    final authorCtrl = TextEditingController();
-
-    await showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Yeni Kaynak / Kitap'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Başlık',
-                hintText: 'Örn. Atomik Alışkanlıklar',
-              ),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: authorCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Yazar (isteğe bağlı)',
-                hintText: 'Örn. James Clear',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('İptal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final title = titleCtrl.text.trim();
-              if (title.isEmpty) return;
-              ref.read(sourceRepositoryProvider).createSource(
-                    title: title,
-                    author: authorCtrl.text.trim(),
-                  );
-              Navigator.of(ctx).pop();
-            },
-            child: const Text('Ekle'),
-          ),
-        ],
-      ),
-    );
-
-    titleCtrl.dispose();
-    authorCtrl.dispose();
   }
 
   Future<void> _confirmDeleteSource(Source source) async {
@@ -112,6 +60,19 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     }
   }
 
+  List<String> _collectTopTags(WidgetRef ref) {
+    final notes = ref.watch(noteRepositoryProvider).getActiveNotes();
+    final counts = <String, int>{};
+    for (final note in notes) {
+      for (final tag in note.tags) {
+        counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+    }
+    final sorted = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    return sorted.take(8).map((e) => e.key).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.dipnotColors;
@@ -121,13 +82,15 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final counts = ref.watch(noteCountBySourceProvider);
     final archivedNotes = ref.watch(archivedNotesProvider);
     final sourceRepo = ref.watch(sourceRepositoryProvider);
+    final topTags = _collectTopTags(ref);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Kütüphane'),
         actions: [
           IconButton(
-            onPressed: _showCreateSourceDialog,
+            key: const Key('create_source_button'),
+            onPressed: () => showSourceFormDialog(context, ref),
             icon: const Icon(Icons.create_new_folder_outlined),
             tooltip: 'Yeni Kaynak Ekle',
           ),
@@ -155,6 +118,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     ),
             ),
           ),
+          if (topTags.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 36,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: topTags.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 6),
+                itemBuilder: (context, index) {
+                  final tag = topTags[index];
+                  final tagQuery = '#$tag';
+                  final isSelected = query.trim() == tagQuery;
+                  return FilterChip(
+                    label: Text(tagQuery),
+                    selected: isSelected,
+                    onSelected: (selected) {
+                      final next = selected ? tagQuery : '';
+                      _searchController.text = next;
+                      ref.read(searchQueryProvider.notifier).setQuery(next);
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           if (query.trim().isNotEmpty) ...[
             Text(
@@ -210,6 +198,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                     source: source,
                     noteCount: counts[source.id] ?? 0,
                     onTap: () => context.push('/library/source/${source.id}'),
+                    onEdit: () =>
+                        showSourceFormDialog(context, ref, existing: source),
                     onDelete: source.isSystem
                         ? null
                         : () => _confirmDeleteSource(source),
@@ -249,54 +239,96 @@ class _SourceShelfCard extends StatelessWidget {
     required this.source,
     required this.noteCount,
     required this.onTap,
+    required this.onEdit,
     this.onDelete,
   });
 
   final Source source;
   final int noteCount;
   final VoidCallback onTap;
+  final VoidCallback onEdit;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.dipnotColors;
+    final spineColor = sourceSpineColor(source.colorIndex);
     return Card(
-      child: ListTile(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(
-          backgroundColor: palette.secondarySurface,
-          foregroundColor: palette.accent,
-          child: Icon(
-            source.isSystem ? Icons.bookmarks_outlined : Icons.menu_book,
-          ),
-        ),
-        title: Text(
-          source.title,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(
-          [
-            if (source.author.isNotEmpty) source.author,
-            '$noteCount not',
-          ].join(' · '),
-          style: TextStyle(color: palette.textSecondary),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (onDelete != null)
-              IconButton(
-                onPressed: onDelete,
-                icon: Icon(
-                  Icons.delete_outline,
-                  size: 20,
-                  color: palette.textSecondary,
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(width: 6, color: spineColor),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: spineColor.withValues(alpha: 0.14),
+                        foregroundColor: spineColor,
+                        child: Icon(sourceTypeIcon(source.type)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              source.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              [
+                                if (!source.isSystem)
+                                  sourceTypeLabel(source.type),
+                                if (source.author.isNotEmpty) source.author,
+                                '$noteCount not',
+                              ].join(' · '),
+                              style: TextStyle(
+                                color: palette.textSecondary,
+                                fontSize: 13,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: onEdit,
+                        icon: Icon(
+                          Icons.edit_outlined,
+                          size: 19,
+                          color: palette.textSecondary,
+                        ),
+                        tooltip: 'Kaynağı düzenle',
+                      ),
+                      if (onDelete != null)
+                        IconButton(
+                          onPressed: onDelete,
+                          icon: Icon(
+                            Icons.delete_outline,
+                            size: 19,
+                            color: palette.textSecondary,
+                          ),
+                          tooltip: 'Kaynağı sil',
+                        ),
+                      Icon(Icons.chevron_right, color: palette.textSecondary),
+                    ],
+                  ),
                 ),
-                tooltip: 'Kaynağı sil',
               ),
-            Icon(Icons.chevron_right, color: palette.textSecondary),
-          ],
+            ],
+          ),
         ),
       ),
     );
