@@ -4,13 +4,24 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../domain/models/note.dart';
+import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
 import '../widgets/convert_note_to_task_sheet.dart';
+import '../widgets/edit_note_sheet.dart';
 
 class NoteDetailScreen extends ConsumerWidget {
   const NoteDetailScreen({super.key, required this.noteId});
 
   final String noteId;
+
+  String _captureLabel(CaptureMethod method) {
+    return switch (method) {
+      CaptureMethod.text => 'Metin',
+      CaptureMethod.ocr => 'Kamera OCR',
+      CaptureMethod.voice => 'Sesli Dikte',
+    };
+  }
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
@@ -44,6 +55,7 @@ class NoteDetailScreen extends ConsumerWidget {
     ref.watch(storeRevisionProvider);
     final palette = context.dipnotColors;
     final noteRepo = ref.watch(noteRepositoryProvider);
+    final taskRepo = ref.watch(taskRepositoryProvider);
     final note = noteRepo.getById(noteId);
     final todayKey = ref.watch(todayKeyProvider);
 
@@ -55,18 +67,26 @@ class NoteDetailScreen extends ConsumerWidget {
     }
 
     final source = ref.watch(sourceRepositoryProvider).getById(note.sourceId);
+    final linkedTasks = taskRepo.getTasksForNote(note.id);
 
     return Scaffold(
       appBar: AppBar(
         title: Text(source?.title ?? 'Genel Alıntılar'),
         actions: [
           IconButton(
+            key: const Key('edit_note_button'),
+            onPressed: () => showEditNoteSheet(context, note),
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Notu düzenle',
+          ),
+          IconButton(
             onPressed: () => noteRepo.togglePin(note.id, todayKey),
             icon: Icon(
               note.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
               color: note.isPinned ? palette.accent : null,
             ),
-            tooltip: note.isPinned ? 'Sabitlemeyi kaldır' : 'Sabitle (en fazla 7 gün)',
+            tooltip:
+                note.isPinned ? 'Sabitlemeyi kaldır' : 'Sabitle (en fazla 7 gün)',
           ),
           IconButton(
             onPressed: () {
@@ -102,12 +122,16 @@ class NoteDetailScreen extends ConsumerWidget {
             runSpacing: 6,
             children: [
               Chip(
-                label: Text('Basamak ${note.boxLevel}'),
+                label: Text('Basamak ${note.boxLevel} / 6'),
                 avatar: const Icon(Icons.repeat, size: 16),
               ),
               Chip(
                 label: Text('Sonraki tekrar: ${note.nextReviewDateKey}'),
                 avatar: const Icon(Icons.event_outlined, size: 16),
+              ),
+              Chip(
+                label: Text(_captureLabel(note.captureMethod)),
+                avatar: const Icon(Icons.input_outlined, size: 16),
               ),
               if (note.pageNumber.isNotEmpty)
                 Chip(label: Text('Sayfa ${note.pageNumber}')),
@@ -119,6 +143,22 @@ class NoteDetailScreen extends ConsumerWidget {
                   ),
                 ),
             ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: List.generate(6, (i) {
+              final active = i < note.boxLevel;
+              return Expanded(
+                child: Container(
+                  height: 5,
+                  margin: EdgeInsets.only(right: i < 5 ? 6 : 0),
+                  decoration: BoxDecoration(
+                    color: active ? palette.accent : palette.secondarySurface,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              );
+            }),
           ),
           const SizedBox(height: 20),
           Card(
@@ -165,6 +205,48 @@ class NoteDetailScreen extends ConsumerWidget {
             icon: const Icon(Icons.bolt_outlined),
             label: const Text('Göreve veya Alışkanlığa Çevir'),
           ),
+          if (linkedTasks.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Text(
+              'Bağlı Görev & Alışkanlıklar (${linkedTasks.length})',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: palette.textSecondary,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            ...linkedTasks.map((task) {
+              final done = task.isHabit
+                  ? task.lastCompletedDate == todayKey
+                  : task.isCompleted;
+              final streak = displayStreak(task, todayKey);
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Card(
+                  child: CheckboxListTile(
+                    value: done,
+                    activeColor: palette.success,
+                    title: Text(
+                      task.title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        decoration: done ? TextDecoration.lineThrough : null,
+                      ),
+                    ),
+                    subtitle: Text(
+                      [
+                        task.isHabit ? 'Alışkanlık' : 'Tek seferlik görev',
+                        if (streak > 0) '$streak gün seri',
+                        if (task.reminderTime != null) 'Saat ${task.reminderTime}',
+                      ].join(' · '),
+                    ),
+                    onChanged: (_) =>
+                        taskRepo.toggleTaskCompletion(task.id, todayKey),
+                  ),
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );

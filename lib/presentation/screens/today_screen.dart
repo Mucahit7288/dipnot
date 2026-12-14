@@ -4,25 +4,61 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/utils/logical_date.dart';
+import '../../data/demo/demo_seed.dart';
 import '../../domain/models/note.dart';
 import '../../domain/models/task.dart';
 import '../../domain/services/leitner_engine.dart';
 import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
-import '../widgets/convert_note_to_task_sheet.dart';
 import '../widgets/quick_capture_sheet.dart';
+import '../widgets/review_card_deck.dart';
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
+
+  void _onCardReviewed(
+    BuildContext context,
+    WidgetRef ref,
+    Note previous,
+    Note updated,
+    ReviewResult result,
+  ) {
+    final label = result == ReviewResult.remembered
+        ? 'Basamak ${updated.boxLevel}\'e ilerledi (${updated.nextReviewDateKey})'
+        : 'Tekrar kuyruğu Basamak ${updated.boxLevel}\'e alındı';
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 4),
+          content: Text(label),
+          action: SnackBarAction(
+            label: 'Geri Al',
+            onPressed: () {
+              ref.read(noteRepositoryProvider).restoreNoteSnapshot(previous);
+            },
+          ),
+        ),
+      );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.dipnotColors;
     final todayKey = ref.watch(todayKeyProvider);
+    final settings = ref.watch(settingsProvider);
     final dailyCards = ref.watch(dueCardsProvider);
     final dueTasks = ref.watch(dueTasksProvider);
+    final allNotes = ref.watch(noteRepositoryProvider).getActiveNotes();
+
+    final reviewedToday = allNotes.where((n) {
+      if (n.lastReviewedAt == null) return false;
+      return logicalDateKey(n.lastReviewedAt!, settings.dayStartHour) ==
+          todayKey;
+    }).length;
+    final targetCount = reviewedToday + dailyCards.cards.length;
 
     final formattedDate =
         DateFormat('d MMMM EEEE', 'tr_TR').format(parseDateKey(todayKey));
@@ -49,18 +85,41 @@ class TodayScreen extends ConsumerWidget {
             title: 'Günün Hatırlama Kartları',
             trailing: dailyCards.totalDueCount > 0
                 ? '${dailyCards.cards.length} / ${dailyCards.totalDueCount}'
-                : null,
+                : (reviewedToday > 0 ? '$reviewedToday tamamlandı' : null),
           ),
+          if (targetCount > 0) ...[
+            const SizedBox(height: 8),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: (reviewedToday / targetCount).clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: palette.secondarySurface,
+                valueColor: AlwaysStoppedAnimation<Color>(palette.success),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           if (dailyCards.cards.isEmpty)
             _EmptyCardsBanner(
+              reviewedTodayCount: reviewedToday,
+              hasAnyNotes: allNotes.isNotEmpty,
               onQuickCapture: () => showQuickCaptureSheet(context),
+              onLoadDemo: () {
+                DemoSeed.seed(ref.read(inMemoryStoreProvider));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Örnek kitap notları ve alışkanlıklar eklendi'),
+                  ),
+                );
+              },
             )
           else ...[
-            _ReviewCard(
-              note: dailyCards.cards.first,
-              remainingInBatch: dailyCards.cards.length,
+            ReviewCardDeck(
+              cards: dailyCards.cards,
               todayKey: todayKey,
+              onReviewed: (prev, next, result) =>
+                  _onCardReviewed(context, ref, prev, next, result),
             ),
             if (dailyCards.hasBacklog) ...[
               const SizedBox(height: 10),
@@ -145,9 +204,17 @@ class _SectionHeader extends StatelessWidget {
 }
 
 class _EmptyCardsBanner extends StatelessWidget {
-  const _EmptyCardsBanner({required this.onQuickCapture});
+  const _EmptyCardsBanner({
+    required this.reviewedTodayCount,
+    required this.hasAnyNotes,
+    required this.onQuickCapture,
+    required this.onLoadDemo,
+  });
 
+  final int reviewedTodayCount;
+  final bool hasAnyNotes;
   final VoidCallback onQuickCapture;
+  final VoidCallback onLoadDemo;
 
   @override
   Widget build(BuildContext context) {
@@ -160,10 +227,19 @@ class _EmptyCardsBanner extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.auto_stories_outlined, color: palette.accent),
+                Icon(
+                  reviewedTodayCount > 0
+                      ? Icons.verified_outlined
+                      : Icons.auto_stories_outlined,
+                  color: reviewedTodayCount > 0
+                      ? palette.success
+                      : palette.accent,
+                ),
                 const SizedBox(width: 8),
                 Text(
-                  'Bugünün kartları tamam',
+                  reviewedTodayCount > 0
+                      ? 'Harika, bugünün tekrarları tamamlandı!'
+                      : 'Bugünün kartları tamam',
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -172,161 +248,32 @@ class _EmptyCardsBanner extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Şu an tekrar zamanı gelmiş bir notun yok. Okuduğun kitaptan yeni bir alıntı yakalamak ister misin?',
+              reviewedTodayCount > 0
+                  ? 'Bugün $reviewedTodayCount alıntıyı taze tuttun. Yeni bir not ekleyebilir veya yarını bekleyebilirsin.'
+                  : 'Şu an tekrar zamanı gelmiş bir notun yok. Okuduğun kitaptan yeni bir alıntı yakalamak ister misin?',
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: palette.textSecondary,
                   ),
             ),
             const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: onQuickCapture,
-              icon: const Icon(Icons.add),
-              label: const Text('Hızlı Not Ekle'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ReviewCard extends ConsumerWidget {
-  const _ReviewCard({
-    required this.note,
-    required this.remainingInBatch,
-    required this.todayKey,
-  });
-
-  final Note note;
-  final int remainingInBatch;
-  final String todayKey;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.dipnotColors;
-    final source = ref.watch(sourceRepositoryProvider).getById(note.sourceId);
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: Text(
-                    [
-                      source?.title ?? 'Genel Alıntılar',
-                      if (note.pageNumber.isNotEmpty) 's. ${note.pageNumber}',
-                    ].join(' · '),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: palette.accent,
-                          fontWeight: FontWeight.w700,
-                        ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                OutlinedButton.icon(
+                  onPressed: onQuickCapture,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Hızlı Not Ekle'),
                 ),
-                if (note.isPinned)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 6),
-                    child: Icon(Icons.push_pin, size: 16, color: palette.accent),
+                if (!hasAnyNotes)
+                  TextButton.icon(
+                    key: const Key('load_demo_seed_button'),
+                    onPressed: onLoadDemo,
+                    icon: const Icon(Icons.menu_book_outlined),
+                    label: const Text('Örnek Kütüphane Yükle'),
                   ),
-                Text(
-                  'Basamak ${note.boxLevel}',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: palette.textSecondary,
-                      ),
-                ),
               ],
             ),
-            const SizedBox(height: 14),
-            InkWell(
-              onTap: () => context.push('/note/${note.id}'),
-              borderRadius: BorderRadius.circular(8),
-              child: Text(
-                note.content,
-                style: AppTheme.quoteStyle(context, fontSize: 20, height: 1.5),
-              ),
-            ),
-            if (note.reflection.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: palette.secondarySurface,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  note.reflection,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: palette.textPrimary,
-                      ),
-                ),
-              ),
-            ],
-            if (note.tags.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: note.tags
-                    .map(
-                      (tag) => Chip(
-                        label: Text('#$tag'),
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    )
-                    .toList(),
-              ),
-            ],
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () {
-                      ref
-                          .read(noteRepositoryProvider)
-                          .reviewNote(note.id, ReviewResult.again, todayKey);
-                    },
-                    child: const Text('Tekrar Göster'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.outlined(
-                  onPressed: () => showConvertNoteToTaskSheet(context, note),
-                  icon: const Icon(Icons.bolt_outlined),
-                  tooltip: 'Göreve / Alışkanlığa Çevir',
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: () {
-                      ref.read(noteRepositoryProvider).reviewNote(
-                            note.id,
-                            ReviewResult.remembered,
-                            todayKey,
-                          );
-                    },
-                    child: const Text('Hatırladım'),
-                  ),
-                ),
-              ],
-            ),
-            if (remainingInBatch > 1) ...[
-              const SizedBox(height: 10),
-              Center(
-                child: Text(
-                  'Sırada ${remainingInBatch - 1} kart daha var',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: palette.textSecondary,
-                      ),
-                ),
-              ),
-            ],
           ],
         ),
       ),

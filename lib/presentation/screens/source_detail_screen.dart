@@ -6,6 +6,7 @@ import '../../core/theme/app_colors.dart';
 import '../providers/app_providers.dart';
 import '../widgets/note_card.dart';
 import '../widgets/quick_capture_sheet.dart';
+import '../widgets/source_form_dialog.dart';
 
 class SourceDetailScreen extends ConsumerWidget {
   const SourceDetailScreen({super.key, required this.sourceId});
@@ -42,6 +43,14 @@ class SourceDetailScreen extends ConsumerWidget {
               ),
           ],
         ),
+        actions: [
+          IconButton(
+            onPressed: () =>
+                showSourceFormDialog(context, ref, existing: source),
+            icon: const Icon(Icons.edit_outlined),
+            tooltip: 'Kaynağı düzenle',
+          ),
+        ],
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () =>
