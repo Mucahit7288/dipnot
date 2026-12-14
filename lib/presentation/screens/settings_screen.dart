@@ -13,6 +13,7 @@ import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
 import '../widgets/battery_guide_sheet.dart';
 import '../widgets/export_data_sheet.dart';
+import '../widgets/home_widget_preview_card.dart';
 import '../widgets/sound_picker_sheet.dart';
 import '../widgets/task_detail_sheet.dart';
 
@@ -240,6 +241,8 @@ class SettingsScreen extends ConsumerWidget {
           _NotificationSettingsCard(
             habitSlots: habitSlots,
           ),
+          const SizedBox(height: 12),
+          const HomeWidgetPreviewCard(),
           const SizedBox(height: 12),
           Card(
             child: MergeSemantics(
@@ -613,6 +616,12 @@ class _NotificationSettingsCard extends ConsumerWidget {
                   ),
                   icon: const Icon(Icons.battery_saver_outlined, size: 18),
                   label: const Text('Pil Optimizasyonu Rehberi'),
+                ),
+                OutlinedButton.icon(
+                  key: const Key('preview_fullscreen_alarm_button'),
+                  onPressed: () => context.push('/alarm/preview'),
+                  icon: const Icon(Icons.alarm, size: 18),
+                  label: const Text('Tam Ekran Alarmı Önizle'),
                 ),
               ],
             ),

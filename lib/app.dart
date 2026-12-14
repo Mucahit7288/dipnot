@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'data/widget/home_widget_sync_service.dart';
 import 'presentation/providers/app_providers.dart';
+import 'presentation/widgets/quick_capture_sheet.dart';
 
 class DipnotApp extends ConsumerStatefulWidget {
   const DipnotApp({super.key});
@@ -15,15 +19,19 @@ class DipnotApp extends ConsumerStatefulWidget {
 
 class _DipnotAppState extends ConsumerState<DipnotApp>
     with WidgetsBindingObserver {
+  StreamSubscription<Uri?>? _widgetClickSub;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Future.microtask(_syncNotifications);
+    Future.microtask(_syncAll);
+    _widgetClickSub = HomeWidgetSyncService.listenForClicks(_handleWidgetUri);
   }
 
   @override
   void dispose() {
+    _widgetClickSub?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -31,19 +39,34 @@ class _DipnotAppState extends ConsumerState<DipnotApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      _syncNotifications();
+      _syncAll();
       ref.invalidate(notificationStatusProvider);
     }
   }
 
-  Future<void> _syncNotifications() async {
+  Future<void> _syncAll() async {
     if (!mounted) return;
     final planner = ref.read(notificationPlannerProvider);
     planner.onPayloadTap = _handleNotificationPayload;
     final store = ref.read(inMemoryStoreProvider);
     await planner.replan(store);
+    await HomeWidgetSyncService.sync(store);
     if (mounted) {
       ref.invalidate(notificationStatusProvider);
+    }
+  }
+
+  void _handleWidgetUri(Uri uri) {
+    if (!mounted) return;
+    final router = ref.read(appRouterProvider);
+    router.go('/today');
+    if (uri.host == 'capture') {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final navCtx = rootNavigatorKey.currentContext;
+        if (navCtx != null && navCtx.mounted) {
+          showQuickCaptureSheet(navCtx);
+        }
+      });
     }
   }
 
@@ -63,8 +86,9 @@ class _DipnotAppState extends ConsumerState<DipnotApp>
     final router = ref.watch(appRouterProvider);
 
     ref.listen<int>(storeRevisionProvider, (_, _) {
-      final planner = ref.read(notificationPlannerProvider);
-      planner.replan(ref.read(inMemoryStoreProvider));
+      final store = ref.read(inMemoryStoreProvider);
+      ref.read(notificationPlannerProvider).replan(store);
+      HomeWidgetSyncService.sync(store);
     });
 
     return MaterialApp.router(

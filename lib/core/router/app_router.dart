@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../presentation/screens/alarm_ringing_screen.dart';
 import '../../presentation/screens/auth_screen.dart';
 import '../../presentation/screens/kvkk_screen.dart';
 import '../../presentation/screens/library_screen.dart';
@@ -73,6 +74,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: rootNavigatorKey,
         path: '/kvkk',
         builder: (context, state) => const KvkkScreen(),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/alarm/:taskId',
+        builder: (context, state) => AlarmRingingScreen(
+          taskId: state.pathParameters['taskId']!,
+        ),
       ),
     ],
   );
