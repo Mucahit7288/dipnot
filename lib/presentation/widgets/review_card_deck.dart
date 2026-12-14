@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -73,17 +74,26 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                 top: 10,
                 left: 10,
                 right: 10,
-                child: IgnorePointer(
-                  child: Transform.translate(
-                    offset: const Offset(0, 8),
-                    child: Card(
-                      color: palette.secondarySurface,
-                      child: const SizedBox.expand(),
+                child: ExcludeSemantics(
+                  child: IgnorePointer(
+                    child: Transform.translate(
+                      offset: const Offset(0, 8),
+                      child: Card(
+                        color: palette.secondarySurface,
+                        child: const SizedBox.expand(),
+                      ),
                     ),
                   ),
                 ),
               ),
-            GestureDetector(
+            Semantics(
+              customSemanticsActions: {
+                const CustomSemanticsAction(label: 'Hatırladım'): () =>
+                    _commitReview(ReviewResult.remembered),
+                const CustomSemanticsAction(label: 'Tekrar Göster'): () =>
+                    _commitReview(ReviewResult.again),
+              },
+              child: GestureDetector(
               onHorizontalDragUpdate: (details) {
                 setState(() => _dragOffset += details.delta.dx);
               },
@@ -158,6 +168,7 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                                   Icons.push_pin,
                                   size: 16,
                                   color: palette.accent,
+                                  semanticLabel: 'Sabitli',
                                 ),
                               ),
                             _LeitnerBoxPill(boxLevel: note.boxLevel),
@@ -199,15 +210,25 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                           ),
                         ],
                         const SizedBox(height: 14),
-                        InkWell(
-                          onTap: () => context.push('/note/${note.id}'),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Text(
-                            note.content,
-                            style: AppTheme.quoteStyle(
-                              context,
-                              fontSize: 20,
-                              height: 1.5,
+                        Semantics(
+                          button: true,
+                          hint: 'Not detayını aç',
+                          child: InkWell(
+                            onTap: () => context.push('/note/${note.id}'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  note.content,
+                                  style: AppTheme.quoteStyle(
+                                    context,
+                                    fontSize: 20,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -245,40 +266,54 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                           ),
                         ],
                         const SizedBox(height: 18),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton(
-                                key: const Key('review_again_button'),
-                                onPressed: () =>
-                                    _commitReview(ReviewResult.again),
-                                child: const Text('Tekrar Göster'),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton.outlined(
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final useCompactWrap = constraints.maxWidth < 310 ||
+                                MediaQuery.textScalerOf(context).scale(14) > 19;
+                            final againBtn = OutlinedButton(
+                              key: const Key('review_again_button'),
+                              onPressed: () => _commitReview(ReviewResult.again),
+                              child: const Text('Tekrar Göster'),
+                            );
+                            final convertBtn = IconButton.outlined(
                               key: const Key('convert_note_button'),
                               onPressed: () =>
                                   showConvertNoteToTaskSheet(context, note),
                               icon: const Icon(Icons.bolt_outlined),
                               tooltip: 'Göreve / Alışkanlığa Çevir',
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: FilledButton(
-                                key: const Key('review_remembered_button'),
-                                onPressed: () =>
-                                    _commitReview(ReviewResult.remembered),
-                                child: const Text('Hatırladım'),
-                              ),
-                            ),
-                          ],
+                            );
+                            final rememberedBtn = FilledButton(
+                              key: const Key('review_remembered_button'),
+                              onPressed: () =>
+                                  _commitReview(ReviewResult.remembered),
+                              child: const Text('Hatırladım'),
+                            );
+
+                            if (useCompactWrap) {
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.spaceBetween,
+                                children: [againBtn, convertBtn, rememberedBtn],
+                              );
+                            }
+
+                            return Row(
+                              children: [
+                                Expanded(child: againBtn),
+                                const SizedBox(width: 8),
+                                convertBtn,
+                                const SizedBox(width: 8),
+                                Expanded(child: rememberedBtn),
+                              ],
+                            );
+                          },
                         ),
                         if (widget.cards.length > 1) ...[
                           const SizedBox(height: 10),
                           Center(
                             child: Text(
-                              'Sırada ${widget.cards.length - 1} kart daha var · Sağa/sola kaydırabilirsin',
+                              'Sırada ${widget.cards.length - 1} kart daha var · Düğmeleri kullan veya kaydır',
                               style: Theme.of(context)
                                   .textTheme
                                   .labelSmall
@@ -291,6 +326,7 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                   ),
                 ),
               ),
+            ),
             ),
           ],
         ),
@@ -308,38 +344,42 @@ class _LeitnerBoxPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.dipnotColors;
     final clamped = math.max(1, math.min(6, boxLevel));
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: palette.secondarySurface,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            'B$clamped',
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: palette.textSecondary,
-                  fontWeight: FontWeight.w700,
+    return Semantics(
+      label: 'Leitner Basamak $clamped / 6',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+          color: palette.secondarySurface,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'B$clamped',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: palette.textSecondary,
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(width: 4),
+            ...List.generate(6, (i) {
+              final filled = i < clamped;
+              return Container(
+                width: 4,
+                height: 4,
+                margin: const EdgeInsets.only(left: 2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: filled
+                      ? palette.accent
+                      : palette.textSecondary.withValues(alpha: 0.25),
                 ),
-          ),
-          const SizedBox(width: 4),
-          ...List.generate(6, (i) {
-            final filled = i < clamped;
-            return Container(
-              width: 4,
-              height: 4,
-              margin: const EdgeInsets.only(left: 2),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: filled
-                    ? palette.accent
-                    : palette.textSecondary.withValues(alpha: 0.25),
-              ),
-            );
-          }),
-        ],
+              );
+            }),
+          ],
+        ),
       ),
     );
   }

@@ -49,98 +49,130 @@ class HabitHeatmapCalendar extends StatelessWidget {
         : ((scheduledCompleted / scheduledCount) * 100).round();
     final streak = displayStreak(task, todayKey);
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: palette.secondarySurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.borderSubtle),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Son 60 Günlük Geçmiş',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+    return Semantics(
+      container: true,
+      label:
+          'Son 60 günlük geçmiş: yüzde $rate uyum, $scheduledCompleted / $scheduledCount planlı gün tamamlandı, seri $streak gün',
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: palette.secondarySurface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: palette.textSecondary.withValues(alpha: 0.4),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Son 60 Günlük Geçmiş',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                Text(
+                  '%$rate uyum · $scheduledCompleted/$scheduledCount',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: palette.accent,
                         fontWeight: FontWeight.w700,
                       ),
                 ),
-              ),
-              Text(
-                '%$rate uyum · $scheduledCompleted/$scheduledCount',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: palette.accent,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          GridView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: days.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 15,
-              crossAxisSpacing: 4,
-              mainAxisSpacing: 4,
+              ],
             ),
-            itemBuilder: (context, index) {
-              final key = days[index];
-              final isDone = completedSet.contains(key);
-              final isScheduled = _isScheduledOn(key);
-              final isToday = key == todayKey;
+            const SizedBox(height: 10),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: days.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 15,
+                crossAxisSpacing: 4,
+                mainAxisSpacing: 4,
+              ),
+              itemBuilder: (context, index) {
+                final key = days[index];
+                final isDone = completedSet.contains(key);
+                final isScheduled = _isScheduledOn(key);
+                final isToday = key == todayKey;
 
-              final Color cellColor;
-              if (isDone) {
-                cellColor = palette.success;
-              } else if (isScheduled) {
-                cellColor = palette.cardSurface;
-              } else {
-                cellColor = palette.borderSubtle.withValues(alpha: 0.45);
-              }
+                final Color cellColor;
+                final Color borderColor;
+                if (isDone) {
+                  cellColor = palette.success;
+                  borderColor = palette.success;
+                } else if (isScheduled) {
+                  cellColor = palette.cardSurface;
+                  borderColor = palette.textSecondary.withValues(alpha: 0.55);
+                } else {
+                  cellColor = palette.borderSubtle.withValues(alpha: 0.35);
+                  borderColor = palette.borderSubtle;
+                }
 
-              return Tooltip(
-                message: '$key${isDone ? " · Tamamlandı" : ""}',
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: cellColor,
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: isToday
-                          ? palette.accent
-                          : (isDone ? palette.success : palette.borderSubtle),
-                      width: isToday ? 1.8 : 0.8,
+                final statusLabel = isDone
+                    ? 'Tamamlandı'
+                    : (isScheduled ? 'Planlı, tamamlanmadı' : 'Planlı değil');
+                final cellLabel =
+                    '$key, ${isToday ? "Bugün, " : ""}$statusLabel';
+
+                return Semantics(
+                  label: cellLabel,
+                  excludeSemantics: true,
+                  child: Tooltip(
+                    message: cellLabel,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: cellColor,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: isToday ? palette.accent : borderColor,
+                          width: isToday ? 1.8 : 1.0,
+                        ),
+                      ),
+                      child: isDone
+                          ? Center(
+                              child: Icon(
+                                Icons.check,
+                                size: 9,
+                                color: palette.onAccent,
+                              ),
+                            )
+                          : null,
                     ),
                   ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _LegendDot(
+                  color: palette.success,
+                  label: 'Tamamlandı',
+                  showCheck: true,
                 ),
-              );
-            },
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              _LegendDot(color: palette.success, label: 'Tamamlandı'),
-              const SizedBox(width: 12),
-              _LegendDot(
-                color: palette.cardSurface,
-                border: palette.borderSubtle,
-                label: 'Planlı',
-              ),
-              const Spacer(),
-              Text(
-                'Seri: $streak gün',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: palette.textSecondary,
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-            ],
-          ),
-        ],
+                const SizedBox(width: 12),
+                _LegendDot(
+                  color: palette.cardSurface,
+                  border: palette.textSecondary.withValues(alpha: 0.55),
+                  label: 'Planlı',
+                ),
+                const Spacer(),
+                Text(
+                  'Seri: $streak gün',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: palette.textSecondary,
+                        fontWeight: FontWeight.w700,
+                      ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -151,11 +183,13 @@ class _LegendDot extends StatelessWidget {
     required this.color,
     required this.label,
     this.border,
+    this.showCheck = false,
   });
 
   final Color color;
   final Color? border;
   final String label;
+  final bool showCheck;
 
   @override
   Widget build(BuildContext context) {
@@ -164,13 +198,16 @@ class _LegendDot extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 10,
-          height: 10,
+          width: 11,
+          height: 11,
           decoration: BoxDecoration(
             color: color,
             borderRadius: BorderRadius.circular(3),
             border: border != null ? Border.all(color: border!) : null,
           ),
+          child: showCheck
+              ? Icon(Icons.check, size: 8, color: palette.onAccent)
+              : null,
         ),
         const SizedBox(width: 4),
         Text(

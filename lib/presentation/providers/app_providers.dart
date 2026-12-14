@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/analytics/analytics_service.dart';
 import '../../core/audio/sound_preview_service.dart';
 import '../../core/firebase/firebase_bootstrap.dart';
 import '../../core/utils/logical_date.dart';
@@ -49,6 +50,11 @@ final notificationPlannerProvider = Provider<NotificationPlannerService>((ref) {
 final notificationStatusProvider = FutureProvider<NotificationStatus>((ref) {
   ref.watch(storeRevisionProvider);
   return ref.watch(notificationPlannerProvider).refreshPermissions();
+});
+
+final analyticsServiceProvider = Provider<AnalyticsService>((ref) {
+  final store = ref.watch(inMemoryStoreProvider);
+  return AnalyticsService(settingsReader: () => store.settings);
 });
 
 final inMemoryStoreProvider = Provider<InMemoryStore>((ref) {

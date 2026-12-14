@@ -14,9 +14,44 @@ const List<Color> kSourceSpineColors = [
   Color(0xFF8C4A52), // Rosewood
 ];
 
+/// High-contrast dark-mode variants for icons on dark card surfaces (>= 4.5:1).
+const List<Color> kSourceSpineDarkForegrounds = [
+  Color(0xFFE08E6D), // Terracotta light
+  Color(0xFF72C292), // Deep Forest light
+  Color(0xFF8FB0D0), // Slate Indigo light
+  Color(0xFFE0B368), // Warm Ochre light
+  Color(0xFFC999B8), // Muted Plum light
+  Color(0xFFA7B87D), // Warm Olive light
+  Color(0xFFB5ABA0), // Espresso light
+  Color(0xFFD98F98), // Rosewood light
+];
+
+const List<String> kSourceSpineColorNames = [
+  'Kiremit',
+  'Orman Yeşili',
+  'Arduvaz Lacivert',
+  'Sıcak Hardal',
+  'Mürdüm',
+  'Zeytin Yeşili',
+  'Espresso',
+  'Gül Kurusu',
+];
+
 Color sourceSpineColor(int colorIndex) {
   if (colorIndex < 0) return kSourceSpineColors.first;
   return kSourceSpineColors[colorIndex % kSourceSpineColors.length];
+}
+
+Color sourceSpineIconColor(int colorIndex, Brightness brightness) {
+  final idx = colorIndex < 0 ? 0 : colorIndex % kSourceSpineColors.length;
+  return brightness == Brightness.dark
+      ? kSourceSpineDarkForegrounds[idx]
+      : kSourceSpineColors[idx];
+}
+
+String sourceSpineColorName(int colorIndex) {
+  final idx = colorIndex < 0 ? 0 : colorIndex % kSourceSpineColorNames.length;
+  return kSourceSpineColorNames[idx];
 }
 
 IconData sourceTypeIcon(SourceType type) {

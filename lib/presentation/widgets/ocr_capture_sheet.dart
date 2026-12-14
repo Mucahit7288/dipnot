@@ -113,13 +113,21 @@ class _OcrCaptureSheetState extends State<_OcrCaptureSheet> {
           ),
           if (_loading) ...[
             const SizedBox(height: 18),
-            const Center(child: CircularProgressIndicator()),
+            const Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: 'Metin taranıyor',
+              ),
+            ),
           ],
           if (_error != null) ...[
             const SizedBox(height: 12),
-            Text(
-              _error!,
-              style: TextStyle(color: palette.accent),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                _error!,
+                style: TextStyle(color: palette.accent),
+              ),
             ),
           ],
           if (_textController.text.isNotEmpty) ...[
