@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dipnot — KVKK Aydınlatma Metni</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #FAF7F2;
+      color: #1F1D1A;
+      max-width: 720px;
+      margin: 40px auto;
+      padding: 0 20px;
+      line-height: 1.65;
+    }
+    h1, h2 { color: #9E4728; }
+  </style>
+</head>
+<body>
+  <h1>Dipnot Kişisel Verilerin Korunması Aydınlatma Metni</h1>
+  <p>
+    Dipnot, okuduğunuz kitaplardan aldığınız notları saklamanız, aralıklı tekrarla
+    hatırlamanız ve alışkanlıklara dönüştürmeniz için tasarlanmış çevrimdışı-öncelikli
+    bir uygulamadır.
+  </p>
+  <h2>Verilerin Saklandığı Konum</h2>
+  <p>
+    Hesap açmayı tercih ettiğinizde verileriniz Avrupa Birliği bölgesi
+    (<code>eur3</code> / <code>europe-west3</code>) üzerindeki Google Cloud Firestore
+    sunucularında şifreli olarak saklanır. Hesap açmadan kullanımda veriler yalnızca
+    kendi cihazınızda tutulur.
+  </p>
+  <h2>Silme ve Saklama Politikası</h2>
+  <ul>
+    <li>Bir not, kaynak veya görev silindiğinde içerik alanları silme anında sunucuda boşaltılır.</li>
+    <li>Cihazlar arası senkronizasyon tutarlılığı için tutulan boş teknik silme işareti 30 gün içinde tamamen kaldırılır.</li>
+    <li>Bir nottan türetilen görevlerdeki tek satırlık alıntı özeti (<code>linkedNotePreview</code>), görev bağlamının kaybolmaması için görevin parçası olarak saklanır; görevi sildiğinizde bu alan da temizlenir.</li>
+    <li>Hesap silme işlemi tüm bulut ve yerel verilerinizi kalıcı olarak kaldırır.</li>
+  </ul>
+  <h2>Analitik ve Çökme Raporlaması</h2>
+  <p>
+    Analitik ve çökme raporlaması varsayılan olarak kapalıdır ve yalnızca açık
+    rızanızla etkinleşir. Not içerikleri, kitap adları ve kişisel yorumlar hiçbir
+    analitik olayına eklenmez.
+  </p>
+</body>
+</html>

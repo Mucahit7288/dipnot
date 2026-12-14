@@ -4,6 +4,7 @@ import '../../core/utils/logical_date.dart';
 import '../../domain/models/note.dart';
 import '../../domain/models/source.dart';
 import '../../domain/models/task.dart';
+import '../../domain/models/task_completion.dart';
 import '../../domain/models/user_settings.dart';
 import '../../domain/repositories/note_repository.dart';
 import '../../domain/repositories/settings_repository.dart';
@@ -13,14 +14,30 @@ import '../../domain/services/leitner_engine.dart';
 import '../../domain/services/note_search_index.dart';
 import '../../domain/services/task_schedule_engine.dart';
 
-/// In-memory offline-first backing store for Phase 1.
+/// In-memory offline-first backing store.
 ///
 /// Mirrors Firestore semantics from PRD v1.4 (system source `general`,
 /// content-clearing tombstones, `pendingDelete` source deletion,
-/// `linkedNotePreview` preservation on note delete, and `NoteSearchIndex` sync).
+/// `linkedNotePreview` preservation on note delete, completion logs,
+/// and `NoteSearchIndex` sync).
 class InMemoryStore extends ChangeNotifier {
   InMemoryStore({DateTime Function()? nowProvider})
       : _now = nowProvider ?? DateTime.now {
+    _ensureGeneralSource();
+  }
+
+  final DateTime Function() _now;
+  final Map<String, Source> _sources = {};
+  final Map<String, Note> _notes = {};
+  final Map<String, Task> _tasks = {};
+  final Map<String, Map<String, TaskCompletion>> _completions = {};
+  final InMemoryNoteSearchIndex searchIndex = InMemoryNoteSearchIndex();
+
+  UserSettings _settings = const UserSettings();
+  int _idCounter = 0;
+
+  void _ensureGeneralSource() {
+    if (_sources.containsKey(kGeneralSourceId)) return;
     final created = _now();
     _sources[kGeneralSourceId] = Source(
       id: kGeneralSourceId,
@@ -33,15 +50,6 @@ class InMemoryStore extends ChangeNotifier {
       updatedAt: created,
     );
   }
-
-  final DateTime Function() _now;
-  final Map<String, Source> _sources = {};
-  final Map<String, Note> _notes = {};
-  final Map<String, Task> _tasks = {};
-  final InMemoryNoteSearchIndex searchIndex = InMemoryNoteSearchIndex();
-
-  UserSettings _settings = const UserSettings();
-  int _idCounter = 0;
 
   String _nextId(String prefix) {
     _idCounter += 1;
@@ -67,6 +75,15 @@ class InMemoryStore extends ChangeNotifier {
       });
     return list;
   }
+
+  List<Source> get allSources => _sources.values.toList();
+  List<Note> get allNotes => _notes.values.toList();
+  List<Task> get allTasks => _tasks.values.toList();
+
+  Map<String, List<TaskCompletion>> get allCompletions => {
+        for (final entry in _completions.entries)
+          entry.key: entry.value.values.toList(),
+      };
 
   Source? sourceById(String id) {
     final s = _sources[id];
@@ -103,6 +120,7 @@ class InMemoryStore extends ChangeNotifier {
       // System source flags/deletion cannot be altered.
       _sources[source.id] = existing.copyWith(
         title: source.title,
+        colorIndex: source.colorIndex,
         updatedAt: _now(),
       );
     } else {
@@ -272,6 +290,14 @@ class InMemoryStore extends ChangeNotifier {
     return updated;
   }
 
+  void restoreNoteSnapshot(Note previous) {
+    final existing = _notes[previous.id];
+    if (existing == null || existing.isDeleted) return;
+    _notes[previous.id] = previous;
+    searchIndex.upsert(previous);
+    notifyListeners();
+  }
+
   Note togglePin(String noteId, String todayKey) {
     final existing = _notes[noteId];
     if (existing == null || existing.isDeleted) {
@@ -361,10 +387,41 @@ class InMemoryStore extends ChangeNotifier {
       ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
+  List<Task> tasksForNote(String noteId) {
+    return _tasks.values
+        .where((t) => !t.isDeleted && !t.isArchived && t.linkedNoteId == noteId)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+  }
+
   Task? taskById(String id) {
     final t = _tasks[id];
     if (t == null || t.isDeleted) return null;
     return t;
+  }
+
+  List<TaskCompletion> getCompletions(String taskId, {int days = 60}) {
+    final map = _completions[taskId];
+    if (map == null || map.isEmpty) return const [];
+    final cutoff = addDays(
+      logicalDateKey(_now(), _settings.dayStartHour),
+      -(days - 1),
+    );
+    final list = map.values
+        .where((c) => c.dateKey.compareTo(cutoff) >= 0)
+        .toList()
+      ..sort((a, b) => a.dateKey.compareTo(b.dateKey));
+    return list;
+  }
+
+  void recordCompletion(String taskId, String dateKey, {DateTime? at}) {
+    final taskCompletions = _completions.putIfAbsent(taskId, () => {});
+    taskCompletions[dateKey] = TaskCompletion(
+      taskId: taskId,
+      dateKey: dateKey,
+      completedAt: at ?? _now(),
+    );
+    notifyListeners();
   }
 
   Task createTask({
@@ -400,6 +457,19 @@ class InMemoryStore extends ChangeNotifier {
     return task;
   }
 
+  void updateTask(Task task) {
+    final existing = _tasks[task.id];
+    if (existing == null || existing.isDeleted) return;
+    final normalizedDays = task.repeatType == RepeatType.weekly
+        ? ([...task.repeatDays]..sort())
+        : const <int>[];
+    _tasks[task.id] = task.copyWith(
+      repeatDays: normalizedDays,
+      updatedAt: _now(),
+    );
+    notifyListeners();
+  }
+
   Task toggleTaskCompletion(String taskId, String todayKey) {
     final existing = _tasks[taskId];
     if (existing == null || existing.isDeleted) {
@@ -409,13 +479,29 @@ class InMemoryStore extends ChangeNotifier {
     final Task next;
     if (existing.isHabit) {
       final doneToday = existing.lastCompletedDate == todayKey;
-      next = doneToday
-          ? undoHabitForToday(existing, todayKey)
-          : completeHabitForToday(existing, todayKey);
+      if (doneToday) {
+        next = undoHabitForToday(existing, todayKey);
+        _completions[taskId]?.remove(todayKey);
+      } else {
+        next = completeHabitForToday(existing, todayKey);
+        _completions.putIfAbsent(taskId, () => {})[todayKey] = TaskCompletion(
+          taskId: taskId,
+          dateKey: todayKey,
+          completedAt: _now(),
+        );
+      }
     } else {
-      next = existing.isCompleted
-          ? undoOneOffTask(existing)
-          : completeOneOffTask(existing, todayKey);
+      if (existing.isCompleted) {
+        next = undoOneOffTask(existing);
+        _completions[taskId]?.remove(todayKey);
+      } else {
+        next = completeOneOffTask(existing, todayKey);
+        _completions.putIfAbsent(taskId, () => {})[todayKey] = TaskCompletion(
+          taskId: taskId,
+          dateKey: todayKey,
+          completedAt: _now(),
+        );
+      }
     }
 
     _tasks[taskId] = next;
@@ -437,6 +523,100 @@ class InMemoryStore extends ChangeNotifier {
       deletedAt: ts,
       updatedAt: ts,
     );
+    _completions.remove(taskId);
+    notifyListeners();
+  }
+
+  /// Serializes full store state for durable local storage and JSON export.
+  Map<String, dynamic> toSnapshotJson() => {
+        'version': 1,
+        'idCounter': _idCounter,
+        'settings': _settings.toJson(),
+        'sources': _sources.values.map((s) => s.toJson()).toList(),
+        'notes': _notes.values.map((n) => n.toJson()).toList(),
+        'tasks': _tasks.values.map((t) => t.toJson()).toList(),
+        'completions': [
+          for (final map in _completions.values)
+            for (final c in map.values) c.toJson(),
+        ],
+      };
+
+  /// Restores store state from a JSON snapshot, keeping `sources/general` safe.
+  void loadFromSnapshotJson(Map<String, dynamic> json, {bool merge = false}) {
+    if (!merge) {
+      _sources.clear();
+      _notes.clear();
+      _tasks.clear();
+      _completions.clear();
+      searchIndex.clear();
+    }
+
+    final savedCounter = (json['idCounter'] as num?)?.toInt() ?? 0;
+    if (savedCounter > _idCounter) {
+      _idCounter = savedCounter;
+    }
+
+    if (json['settings'] is Map<String, dynamic>) {
+      _settings = UserSettings.fromJson(
+        json['settings'] as Map<String, dynamic>,
+      );
+    }
+
+    final sourcesList = json['sources'] as List<dynamic>? ?? const [];
+    for (final item in sourcesList) {
+      if (item is Map<String, dynamic>) {
+        final src = Source.fromJson(item);
+        if (src.id.isNotEmpty) {
+          _sources[src.id] = src;
+        }
+      }
+    }
+    _ensureGeneralSource();
+
+    final notesList = json['notes'] as List<dynamic>? ?? const [];
+    for (final item in notesList) {
+      if (item is Map<String, dynamic>) {
+        final note = Note.fromJson(item);
+        if (note.id.isNotEmpty) {
+          _notes[note.id] = note;
+          searchIndex.upsert(note);
+        }
+      }
+    }
+
+    final tasksList = json['tasks'] as List<dynamic>? ?? const [];
+    for (final item in tasksList) {
+      if (item is Map<String, dynamic>) {
+        final task = Task.fromJson(item);
+        if (task.id.isNotEmpty) {
+          _tasks[task.id] = task;
+        }
+      }
+    }
+
+    final completionsList = json['completions'] as List<dynamic>? ?? const [];
+    for (final item in completionsList) {
+      if (item is Map<String, dynamic>) {
+        final c = TaskCompletion.fromJson(item);
+        if (c.taskId.isNotEmpty && c.dateKey.isNotEmpty) {
+          _completions.putIfAbsent(c.taskId, () => {})[c.dateKey] = c;
+        }
+      }
+    }
+
+    notifyListeners();
+  }
+
+  /// Wipes all user data locally (used on permanent account deletion).
+  void clearAllUserData() {
+    _sources.clear();
+    _notes.clear();
+    _tasks.clear();
+    _completions.clear();
+    searchIndex.clear();
+    _idCounter = 0;
+    _settings = const UserSettings();
+    _ensureGeneralSource();
     notifyListeners();
   }
 }
@@ -525,6 +705,10 @@ class InMemoryNoteRepository implements NoteRepository {
       _store.reviewNote(noteId, result, todayKey);
 
   @override
+  void restoreNoteSnapshot(Note previous) =>
+      _store.restoreNoteSnapshot(previous);
+
+  @override
   Note togglePin(String noteId, String todayKey) =>
       _store.togglePin(noteId, todayKey);
 
@@ -547,7 +731,14 @@ class InMemoryTaskRepository implements TaskRepository {
   List<Task> getAllActiveTasks() => _store.allActiveTasks();
 
   @override
+  List<Task> getTasksForNote(String noteId) => _store.tasksForNote(noteId);
+
+  @override
   Task? getById(String taskId) => _store.taskById(taskId);
+
+  @override
+  List<TaskCompletion> getCompletions(String taskId, {int days = 60}) =>
+      _store.getCompletions(taskId, days: days);
 
   @override
   Task createTask({
@@ -572,6 +763,9 @@ class InMemoryTaskRepository implements TaskRepository {
         reminderAt: reminderAt,
         alertLevel: alertLevel,
       );
+
+  @override
+  void updateTask(Task task) => _store.updateTask(task);
 
   @override
   Task toggleTaskCompletion(String taskId, String todayKey) =>
@@ -611,4 +805,33 @@ class InMemorySettingsRepository implements SettingsRepository {
   @override
   void updateAnalyticsConsent(bool consent) =>
       _store.updateSettings(_store.settings.copyWith(analyticsConsent: consent));
+
+  @override
+  void updateNotificationSoundId(String soundId) => _store.updateSettings(
+      _store.settings.copyWith(notificationSoundId: soundId));
+
+  @override
+  void updateAlarmSoundId(String soundId) =>
+      _store.updateSettings(_store.settings.copyWith(alarmSoundId: soundId));
+
+  @override
+  void incrementNotificationPermissionAskedCount() => _store.updateSettings(
+        _store.settings.copyWith(
+          notificationPermissionAskedCount:
+              _store.settings.notificationPermissionAskedCount + 1,
+        ),
+      );
+
+  @override
+  void updateNotificationDeniedBannerDismissed(bool dismissed) =>
+      _store.updateSettings(
+        _store.settings.copyWith(
+          notificationDeniedBannerDismissed: dismissed,
+        ),
+      );
+
+  @override
+  void updateExactAlarmEnabled(bool enabled) => _store.updateSettings(
+        _store.settings.copyWith(exactAlarmEnabled: enabled),
+      );
 }

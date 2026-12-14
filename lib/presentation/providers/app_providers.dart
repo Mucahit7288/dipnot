@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/firebase/firebase_bootstrap.dart';
 import '../../core/utils/logical_date.dart';
+import '../../data/auth/auth_service.dart';
 import '../../data/in_memory/in_memory_store.dart';
 import '../../domain/models/note.dart';
 import '../../domain/models/source.dart';
@@ -11,6 +14,25 @@ import '../../domain/repositories/settings_repository.dart';
 import '../../domain/repositories/source_repository.dart';
 import '../../domain/repositories/task_repository.dart';
 import '../../domain/services/leitner_engine.dart';
+
+final firebaseBootstrapProvider = Provider<FirebaseBootstrapResult>(
+  (ref) => const FirebaseBootstrapResult(
+    availability: FirebaseAvailability.unconfigured,
+  ),
+);
+
+final sharedPreferencesProvider = Provider<SharedPreferences?>(
+  (ref) => null,
+);
+
+final authServiceProvider = Provider<AuthService>((ref) {
+  final fb = ref.watch(firebaseBootstrapProvider);
+  return AuthService(firebaseAvailable: fb.isConfigured);
+});
+
+final authSummaryProvider = StreamProvider<AuthAccountSummary>((ref) {
+  return ref.watch(authServiceProvider).watchSummary();
+});
 
 final inMemoryStoreProvider = Provider<InMemoryStore>((ref) {
   final store = InMemoryStore();
@@ -107,6 +129,11 @@ final dueTasksProvider = Provider<List<Task>>((ref) {
   ref.watch(storeRevisionProvider);
   final todayKey = ref.watch(todayKeyProvider);
   return ref.watch(taskRepositoryProvider).getDueTasks(todayKey);
+});
+
+final allActiveTasksProvider = Provider<List<Task>>((ref) {
+  ref.watch(storeRevisionProvider);
+  return ref.watch(taskRepositoryProvider).getAllActiveTasks();
 });
 
 final activeSourcesProvider = Provider<List<Source>>((ref) {

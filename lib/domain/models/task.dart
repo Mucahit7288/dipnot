@@ -121,4 +121,67 @@ class Task {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'linkedNoteId': linkedNoteId,
+        'linkedNotePreview': linkedNotePreview,
+        'title': title,
+        'repeatType': repeatType.name,
+        'repeatDays': repeatDays,
+        'reminderTime': reminderTime,
+        'dueDateKey': dueDateKey,
+        'reminderAt': reminderAt?.toIso8601String(),
+        'alertLevel': alertLevel.name,
+        'isCompleted': isCompleted,
+        'completedDateKey': completedDateKey,
+        'lastCompletedDate': lastCompletedDate,
+        'previousCompletedDate': previousCompletedDate,
+        'currentStreak': currentStreak,
+        'isArchived': isArchived,
+        'isDeleted': isDeleted,
+        'deletedAt': deletedAt?.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory Task.fromJson(Map<String, dynamic> json) {
+    final repeatName = json['repeatType'] as String? ?? 'none';
+    final alertName = json['alertLevel'] as String? ?? 'standard';
+    final rawDays = json['repeatDays'] as List<dynamic>? ?? const [];
+    return Task(
+      id: json['id'] as String? ?? '',
+      linkedNoteId: json['linkedNoteId'] as String?,
+      linkedNotePreview: json['linkedNotePreview'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      repeatType: RepeatType.values.firstWhere(
+        (r) => r.name == repeatName,
+        orElse: () => RepeatType.none,
+      ),
+      repeatDays: rawDays.map((e) => (e as num).toInt()).toList(),
+      reminderTime: json['reminderTime'] as String?,
+      dueDateKey: json['dueDateKey'] as String?,
+      reminderAt: json['reminderAt'] == null
+          ? null
+          : DateTime.tryParse(json['reminderAt'] as String),
+      alertLevel: AlertLevel.values.firstWhere(
+        (a) => a.name == alertName,
+        orElse: () => AlertLevel.standard,
+      ),
+      isCompleted: json['isCompleted'] as bool? ?? false,
+      completedDateKey: json['completedDateKey'] as String?,
+      lastCompletedDate: json['lastCompletedDate'] as String?,
+      previousCompletedDate: json['previousCompletedDate'] as String?,
+      currentStreak: (json['currentStreak'] as num?)?.toInt() ?? 0,
+      isArchived: json['isArchived'] as bool? ?? false,
+      isDeleted: json['isDeleted'] as bool? ?? false,
+      deletedAt: json['deletedAt'] == null
+          ? null
+          : DateTime.tryParse(json['deletedAt'] as String),
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
 }
