@@ -1,0 +1,412 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model (Dipnot PRD v1.4)
+    // ===============================================================
+    //
+    // All user data is strictly isolated under /users/{userId}/...
+    //
+    // Document: /users/{userId}/settings/preferences (UserSettings)
+    //   - uid: string (required, == userId, immutable)
+    //   - dailyReviewTime: string (required, HH:mm 00:00..23:59)
+    //   - dailyCardLimit: int (required, 1..50)
+    //   - dayStartHour: int (required, 0..23; e.g. 0 or 4)
+    //   - themeMode: string (required, 'system' | 'light' | 'dark')
+    //   - lastUsedSourceId: string (required, 1..128 chars)
+    //   - analyticsConsent: bool (required)
+    //   - notificationSoundId: string? (optional, <= 100 chars)
+    //   - alarmSoundId: string? (optional, <= 100 chars)
+    //   - exactAlarmEnabled: bool? (optional)
+    //   - updatedAt: timestamp (required, == request.time)
+    //
+    // Collection: /users/{userId}/sources/{sourceId} (Source)
+    //   - id: string? (optional, == sourceId, immutable)
+    //   - title: string (required, <= 200 chars; '' when isDeleted)
+    //   - author: string (required, <= 200 chars; '' when isDeleted)
+    //   - type: string (required, 'book' | 'article' | 'podcast' | 'general')
+    //   - isSystem: bool (required; true iff sourceId == 'general')
+    //   - colorIndex: int (required, 0..15)
+    //   - pendingDelete: string? (optional, null | 'move' | 'cascade')
+    //   - isDeleted: bool (required; false on create, immutable on 'general')
+    //   - deletedAt: timestamp? (optional; == request.time when isDeleted)
+    //   - createdAt: timestamp (required, == request.time on create, immutable)
+    //   - updatedAt: timestamp (required, == request.time)
+    //
+    // Collection: /users/{userId}/notes/{noteId} (Note)
+    //   - id: string? (optional, == noteId, immutable)
+    //   - sourceId: string (required, 1..128 chars)
+    //   - content: string (required, <= 20000 chars; '' when isDeleted)
+    //   - reflection: string (required, <= 20000 chars; '' when isDeleted)
+    //   - pageNumber: string (required, <= 40 chars; '' when isDeleted)
+    //   - tags: list<string> (required, <= 30 items, each <= 100 chars; [] when isDeleted)
+    //   - captureMethod: string (required, 'text' | 'ocr' | 'voice')
+    //   - boxLevel: int (required, 1..6; 1..3 when isPinned == true)
+    //   - isPinned: bool (required)
+    //   - isArchived: bool (required)
+    //   - isDeleted: bool (required; false on create)
+    //   - nextReviewDateKey: string (required, YYYY-MM-DD)
+    //   - lastReviewedAt: timestamp? (optional)
+    //   - deletedAt: timestamp? (optional; == request.time when isDeleted)
+    //   - createdAt: timestamp (required, == request.time on create, immutable)
+    //   - updatedAt: timestamp (required, == request.time except review-only updates)
+    //
+    // Collection: /users/{userId}/tasks/{taskId} (Task)
+    //   - id: string? (optional, == taskId, immutable)
+    //   - linkedNoteId: string? (optional, <= 128 chars)
+    //   - linkedNotePreview: string? (optional, <= 500 chars; ''/null when isDeleted)
+    //   - title: string (required, <= 500 chars; '' when isDeleted)
+    //   - repeatType: string (required, 'none' | 'daily' | 'weekly')
+    //   - repeatDays: list<int> (required, <= 7 items, each in 1..7)
+    //   - reminderTime: string? (optional, HH:mm 00:00..23:59)
+    //   - dueDateKey: string? (optional, YYYY-MM-DD)
+    //   - reminderAt: timestamp? (optional)
+    //   - alertLevel: string (required, 'standard' | 'alarm')
+    //   - isCompleted: bool (required)
+    //   - completedDateKey: string? (optional, YYYY-MM-DD)
+    //   - lastCompletedDate: string? (optional, YYYY-MM-DD)
+    //   - previousCompletedDate: string? (optional, YYYY-MM-DD)
+    //   - currentStreak: int (required, >= 0)
+    //   - isArchived: bool (required)
+    //   - isDeleted: bool (required; false on create)
+    //   - deletedAt: timestamp? (optional; == request.time when isDeleted)
+    //   - createdAt: timestamp (required, == request.time on create, immutable)
+    //   - updatedAt: timestamp (required, == request.time except completion/undo updates)
+    //
+    // Subcollection: /users/{userId}/tasks/{taskId}/completions/{dateKey} (TaskCompletion)
+    //   - dateKey: string? (optional, == dateKey path segment YYYY-MM-DD)
+    //   - completedAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidDateKey(val) {
+      return val is string && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidTimeString(val) {
+      return val is string && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidOptionalString(data, field, maxLen) {
+      return data.get(field, null) == null ||
+        (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalDateKey(data, field) {
+      return data.get(field, null) == null || isValidDateKey(data[field]);
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return data.get(field, null) == null || data[field] is timestamp;
+    }
+
+    function isValidTagAt(tags, idx) {
+      return tags.size() <= idx ||
+        (tags[idx] is string && tags[idx].size() <= 100);
+    }
+
+    // Validates every item in a list of up to 30 string tags.
+    function isValidTagList(tags) {
+      return tags is list &&
+        tags.size() <= 30 &&
+        isValidTagAt(tags, 0) && isValidTagAt(tags, 1) && isValidTagAt(tags, 2) &&
+        isValidTagAt(tags, 3) && isValidTagAt(tags, 4) && isValidTagAt(tags, 5) &&
+        isValidTagAt(tags, 6) && isValidTagAt(tags, 7) && isValidTagAt(tags, 8) &&
+        isValidTagAt(tags, 9) && isValidTagAt(tags, 10) && isValidTagAt(tags, 11) &&
+        isValidTagAt(tags, 12) && isValidTagAt(tags, 13) && isValidTagAt(tags, 14) &&
+        isValidTagAt(tags, 15) && isValidTagAt(tags, 16) && isValidTagAt(tags, 17) &&
+        isValidTagAt(tags, 18) && isValidTagAt(tags, 19) && isValidTagAt(tags, 20) &&
+        isValidTagAt(tags, 21) && isValidTagAt(tags, 22) && isValidTagAt(tags, 23) &&
+        isValidTagAt(tags, 24) && isValidTagAt(tags, 25) && isValidTagAt(tags, 26) &&
+        isValidTagAt(tags, 27) && isValidTagAt(tags, 28) && isValidTagAt(tags, 29);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserSettings(data, userId) {
+      return hasOnlyAllowedFields([
+          'uid', 'dailyReviewTime', 'dailyCardLimit', 'dayStartHour',
+          'themeMode', 'lastUsedSourceId', 'analyticsConsent',
+          'notificationSoundId', 'alarmSoundId', 'exactAlarmEnabled',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'uid', 'dailyReviewTime', 'dailyCardLimit', 'dayStartHour',
+          'themeMode', 'lastUsedSourceId', 'analyticsConsent', 'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId &&
+        isValidTimeString(data.dailyReviewTime) &&
+        data.dailyCardLimit is int &&
+        data.dailyCardLimit >= 1 && data.dailyCardLimit <= 50 &&
+        data.dayStartHour is int &&
+        data.dayStartHour >= 0 && data.dayStartHour <= 23 &&
+        data.themeMode is string &&
+        data.themeMode in ['system', 'light', 'dark'] &&
+        data.lastUsedSourceId is string &&
+        data.lastUsedSourceId.size() >= 1 && data.lastUsedSourceId.size() <= 128 &&
+        data.analyticsConsent is bool &&
+        isValidOptionalString(data, 'notificationSoundId', 100) &&
+        isValidOptionalString(data, 'alarmSoundId', 100) &&
+        (data.get('exactAlarmEnabled', null) == null || data.exactAlarmEnabled is bool) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSource(data, sourceId) {
+      return hasOnlyAllowedFields([
+          'id', 'title', 'author', 'type', 'isSystem', 'colorIndex',
+          'pendingDelete', 'isDeleted', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'title', 'author', 'type', 'isSystem', 'colorIndex',
+          'isDeleted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.get('id', sourceId) is string &&
+        data.get('id', sourceId) == sourceId &&
+        data.title is string && data.title.size() <= 200 &&
+        data.author is string && data.author.size() <= 200 &&
+        data.type is string &&
+        data.type in ['book', 'article', 'podcast', 'general'] &&
+        data.isSystem is bool &&
+        ((sourceId == 'general' && data.isSystem == true) ||
+         (sourceId != 'general' && data.isSystem == false)) &&
+        data.colorIndex is int &&
+        data.colorIndex >= 0 && data.colorIndex <= 15 &&
+        (data.get('pendingDelete', null) == null ||
+         (data.pendingDelete is string && data.pendingDelete in ['move', 'cascade'])) &&
+        data.isDeleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt == request.time &&
+        ((!data.isDeleted && data.get('deletedAt', null) == null) ||
+         (data.isDeleted &&
+          'deletedAt' in data &&
+          data.deletedAt == request.time &&
+          data.title == '' &&
+          data.author == ''));
+    }
+
+    function isValidNote(data, noteId) {
+      return hasOnlyAllowedFields([
+          'id', 'sourceId', 'content', 'reflection', 'pageNumber', 'tags',
+          'captureMethod', 'boxLevel', 'isPinned', 'isArchived', 'isDeleted',
+          'nextReviewDateKey', 'lastReviewedAt', 'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'sourceId', 'content', 'reflection', 'pageNumber', 'tags',
+          'captureMethod', 'boxLevel', 'isPinned', 'isArchived', 'isDeleted',
+          'nextReviewDateKey', 'createdAt', 'updatedAt'
+        ]) &&
+        data.get('id', noteId) is string &&
+        data.get('id', noteId) == noteId &&
+        data.sourceId is string &&
+        data.sourceId.size() >= 1 && data.sourceId.size() <= 128 &&
+        data.content is string && data.content.size() <= 20000 &&
+        data.reflection is string && data.reflection.size() <= 20000 &&
+        data.pageNumber is string && data.pageNumber.size() <= 40 &&
+        isValidTagList(data.tags) &&
+        data.captureMethod is string &&
+        data.captureMethod in ['text', 'ocr', 'voice'] &&
+        data.boxLevel is int &&
+        data.boxLevel >= 1 && data.boxLevel <= 6 &&
+        data.isPinned is bool &&
+        (!data.isPinned || data.boxLevel <= 3) &&
+        data.isArchived is bool &&
+        data.isDeleted is bool &&
+        isValidDateKey(data.nextReviewDateKey) &&
+        isValidOptionalTimestamp(data, 'lastReviewedAt') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        ((!data.isDeleted && data.get('deletedAt', null) == null) ||
+         (data.isDeleted &&
+          'deletedAt' in data &&
+          data.deletedAt == request.time &&
+          data.content == '' &&
+          data.reflection == '' &&
+          data.pageNumber == '' &&
+          data.tags.size() == 0));
+    }
+
+    function isValidTask(data, taskId) {
+      return hasOnlyAllowedFields([
+          'id', 'linkedNoteId', 'linkedNotePreview', 'title', 'repeatType',
+          'repeatDays', 'reminderTime', 'dueDateKey', 'reminderAt', 'alertLevel',
+          'isCompleted', 'completedDateKey', 'lastCompletedDate',
+          'previousCompletedDate', 'currentStreak', 'isArchived', 'isDeleted',
+          'deletedAt', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'title', 'repeatType', 'repeatDays', 'alertLevel', 'isCompleted',
+          'currentStreak', 'isArchived', 'isDeleted', 'createdAt', 'updatedAt'
+        ]) &&
+        data.get('id', taskId) is string &&
+        data.get('id', taskId) == taskId &&
+        isValidOptionalString(data, 'linkedNoteId', 128) &&
+        isValidOptionalString(data, 'linkedNotePreview', 500) &&
+        data.title is string && data.title.size() <= 500 &&
+        data.repeatType is string &&
+        data.repeatType in ['none', 'daily', 'weekly'] &&
+        data.repeatDays is list &&
+        data.repeatDays.size() <= 7 &&
+        (data.repeatDays.size() == 0 || data.repeatDays.hasOnly([1, 2, 3, 4, 5, 6, 7])) &&
+        (data.get('reminderTime', null) == null || isValidTimeString(data.reminderTime)) &&
+        isValidOptionalDateKey(data, 'dueDateKey') &&
+        isValidOptionalTimestamp(data, 'reminderAt') &&
+        data.alertLevel is string &&
+        data.alertLevel in ['standard', 'alarm'] &&
+        data.isCompleted is bool &&
+        isValidOptionalDateKey(data, 'completedDateKey') &&
+        isValidOptionalDateKey(data, 'lastCompletedDate') &&
+        isValidOptionalDateKey(data, 'previousCompletedDate') &&
+        data.currentStreak is int && data.currentStreak >= 0 &&
+        data.isArchived is bool &&
+        data.isDeleted is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        ((!data.isDeleted && data.get('deletedAt', null) == null) ||
+         (data.isDeleted &&
+          'deletedAt' in data &&
+          data.deletedAt == request.time &&
+          data.title == '' &&
+          (data.get('linkedNotePreview', '') == '' ||
+           data.get('linkedNotePreview', '') == null)));
+    }
+
+    function isValidTaskCompletion(data, dateKey) {
+      return hasOnlyAllowedFields(['dateKey', 'completedAt']) &&
+        hasRequiredFields(['completedAt']) &&
+        data.get('dateKey', dateKey) is string &&
+        data.get('dateKey', dateKey) == dateKey &&
+        data.completedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // User-Scoped Collections
+    // ===============================================================
+
+    match /users/{userId} {
+
+      // User Settings (/users/{userId}/settings/preferences)
+      match /settings/preferences {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidUserSettings(request.resource.data, userId);
+        allow update: if isOwner(userId) &&
+          isValidUserSettings(request.resource.data, userId) &&
+          request.resource.data.uid == resource.data.uid;
+        allow delete: if false;
+      }
+
+      // Sources (/users/{userId}/sources/{sourceId})
+      match /sources/{sourceId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidSource(request.resource.data, sourceId) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.isDeleted == false &&
+          request.resource.data.get('pendingDelete', null) == null;
+        allow update: if isOwner(userId) &&
+          isValidSource(request.resource.data, sourceId) &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.get('id', sourceId) == resource.data.get('id', sourceId) &&
+          (!resource.data.isDeleted || request.resource.data.isDeleted) &&
+          (sourceId != 'general' ||
+           (request.resource.data.isSystem == resource.data.isSystem &&
+            request.resource.data.isDeleted == resource.data.isDeleted &&
+            request.resource.data.get('pendingDelete', null) ==
+              resource.data.get('pendingDelete', null)));
+        allow delete: if isOwner(userId) && sourceId != 'general';
+      }
+
+      // Notes (/users/{userId}/notes/{noteId})
+      match /notes/{noteId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidNote(request.resource.data, noteId) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time &&
+          request.resource.data.isDeleted == false;
+        allow update: if isOwner(userId) &&
+          isValidNote(request.resource.data, noteId) &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.get('id', noteId) == resource.data.get('id', noteId) &&
+          (!resource.data.isDeleted || request.resource.data.isDeleted) &&
+          (
+            // Mode (a): Review-only update (preserves updatedAt; PRD 6.2 & 7.4)
+            (!resource.data.isDeleted &&
+             request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['boxLevel', 'nextReviewDateKey', 'lastReviewedAt'])) ||
+            // Mode (b): Content / flag / tombstone update (requires serverTimestamp)
+            request.resource.data.updatedAt == request.time
+          );
+        allow delete: if isOwner(userId);
+      }
+
+      // Tasks (/users/{userId}/tasks/{taskId})
+      match /tasks/{taskId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidTask(request.resource.data, taskId) &&
+          request.resource.data.createdAt == request.time &&
+          request.resource.data.updatedAt == request.time &&
+          request.resource.data.isDeleted == false;
+        allow update: if isOwner(userId) &&
+          isValidTask(request.resource.data, taskId) &&
+          request.resource.data.createdAt == resource.data.createdAt &&
+          request.resource.data.get('id', taskId) == resource.data.get('id', taskId) &&
+          (!resource.data.isDeleted || request.resource.data.isDeleted) &&
+          (
+            // Mode (a): Habit completion / undo update (preserves updatedAt; PRD 7.4 & 7.5)
+            (!resource.data.isDeleted &&
+             request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly([
+                 'lastCompletedDate', 'previousCompletedDate',
+                 'currentStreak', 'isCompleted', 'completedDateKey'
+               ])) ||
+            // Mode (b): Content / flag / tombstone update (requires serverTimestamp)
+            request.resource.data.updatedAt == request.time
+          );
+        allow delete: if isOwner(userId);
+
+        // Task Completions (/users/{userId}/tasks/{taskId}/completions/{dateKey})
+        match /completions/{dateKey} {
+          allow read: if isOwner(userId);
+          allow create, update: if isOwner(userId) &&
+            isValidDateKey(dateKey) &&
+            isValidTaskCompletion(request.resource.data, dateKey);
+          allow delete: if isOwner(userId);
+        }
+      }
+    }
+  }
+}

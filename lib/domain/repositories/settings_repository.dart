@@ -10,4 +10,9 @@ abstract interface class SettingsRepository {
   void updateDailyReviewTime(String time);
   void updateLastUsedSourceId(String sourceId);
   void updateAnalyticsConsent(bool consent);
+  void updateNotificationSoundId(String soundId);
+  void updateAlarmSoundId(String soundId);
+  void incrementNotificationPermissionAskedCount();
+  void updateNotificationDeniedBannerDismissed(bool dismissed);
+  void updateExactAlarmEnabled(bool enabled);
 }

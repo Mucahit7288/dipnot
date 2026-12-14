@@ -65,4 +65,48 @@ class Source {
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'author': author,
+        'type': type.name,
+        'isSystem': isSystem,
+        'colorIndex': colorIndex,
+        'pendingDelete': pendingDelete?.name,
+        'isDeleted': isDeleted,
+        'deletedAt': deletedAt?.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory Source.fromJson(Map<String, dynamic> json) {
+    final typeName = json['type'] as String? ?? 'book';
+    final pendingName = json['pendingDelete'] as String?;
+    return Source(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      author: json['author'] as String? ?? '',
+      type: SourceType.values.firstWhere(
+        (t) => t.name == typeName,
+        orElse: () => SourceType.book,
+      ),
+      isSystem: json['isSystem'] as bool? ?? false,
+      colorIndex: (json['colorIndex'] as num?)?.toInt() ?? 0,
+      pendingDelete: pendingName == null
+          ? null
+          : PendingDeleteMode.values.firstWhere(
+              (m) => m.name == pendingName,
+              orElse: () => PendingDeleteMode.move,
+            ),
+      isDeleted: json['isDeleted'] as bool? ?? false,
+      deletedAt: json['deletedAt'] == null
+          ? null
+          : DateTime.tryParse(json['deletedAt'] as String),
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+          DateTime.now(),
+    );
+  }
 }

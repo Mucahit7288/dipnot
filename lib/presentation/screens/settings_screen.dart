@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../data/demo/demo_seed.dart';
 import '../providers/app_providers.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -124,11 +126,46 @@ class SettingsScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           Card(
             child: ListTile(
-              leading: Icon(Icons.cloud_outlined, color: palette.textSecondary),
-              title: const Text('Veri & Bulut Senkronizasyonu'),
-              subtitle: const Text(
-                'Şu an çevrimdışı yerel geliştirme deposu aktif. Firebase Auth ve Cloud Firestore (eur3) bir sonraki adımda bağlanacak.',
+              leading: Icon(Icons.cloud_outlined, color: palette.accent),
+              title: const Text('Bulut Hesabı & Senkronizasyon'),
+              subtitle: Consumer(
+                builder: (context, ref, _) {
+                  final auth = ref.watch(authSummaryProvider).value;
+                  if (auth != null && auth.isSignedIn) {
+                    return Text(
+                      'Bağlı hesap: ${auth.email ?? auth.uid} · Firestore eur3',
+                    );
+                  }
+                  if (auth != null && auth.isFirebaseConfigured) {
+                    return const Text(
+                      'Firebase hazır · Cihazlar arası eşitleme için giriş yap',
+                    );
+                  }
+                  return const Text(
+                    'Çevrimdışı yerel depo aktif (cihazında kalıcı). Bulut hesabı ekranını aç.',
+                  );
+                },
               ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/auth'),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.auto_stories_outlined, color: palette.accent),
+              title: const Text('Örnek Kitap & Alışkanlık Verisi Yükle'),
+              subtitle: const Text(
+                'Atomik Alışkanlıklar ve Derin Çalışma notlarıyla hızlıca dene',
+              ),
+              onTap: () {
+                DemoSeed.seed(ref.read(inMemoryStoreProvider));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Örnek kitap notları ve alışkanlıklar yüklendi'),
+                  ),
+                );
+              },
             ),
           ),
         ],

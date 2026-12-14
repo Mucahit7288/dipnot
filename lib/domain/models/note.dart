@@ -54,6 +54,7 @@ class Note {
     bool? isDeleted,
     String? nextReviewDateKey,
     DateTime? lastReviewedAt,
+    bool clearLastReviewedAt = false,
     DateTime? deletedAt,
     bool clearDeletedAt = false,
     DateTime? createdAt,
@@ -72,10 +73,63 @@ class Note {
       isArchived: isArchived ?? this.isArchived,
       isDeleted: isDeleted ?? this.isDeleted,
       nextReviewDateKey: nextReviewDateKey ?? this.nextReviewDateKey,
-      lastReviewedAt: lastReviewedAt ?? this.lastReviewedAt,
+      lastReviewedAt: clearLastReviewedAt
+          ? null
+          : (lastReviewedAt ?? this.lastReviewedAt),
       deletedAt: clearDeletedAt ? null : (deletedAt ?? this.deletedAt),
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'sourceId': sourceId,
+        'content': content,
+        'reflection': reflection,
+        'pageNumber': pageNumber,
+        'tags': tags,
+        'captureMethod': captureMethod.name,
+        'boxLevel': boxLevel,
+        'isPinned': isPinned,
+        'isArchived': isArchived,
+        'isDeleted': isDeleted,
+        'nextReviewDateKey': nextReviewDateKey,
+        'lastReviewedAt': lastReviewedAt?.toIso8601String(),
+        'deletedAt': deletedAt?.toIso8601String(),
+        'createdAt': createdAt.toIso8601String(),
+        'updatedAt': updatedAt.toIso8601String(),
+      };
+
+  factory Note.fromJson(Map<String, dynamic> json) {
+    final methodName = json['captureMethod'] as String? ?? 'text';
+    final rawTags = json['tags'] as List<dynamic>? ?? const [];
+    return Note(
+      id: json['id'] as String? ?? '',
+      sourceId: json['sourceId'] as String? ?? 'general',
+      content: json['content'] as String? ?? '',
+      reflection: json['reflection'] as String? ?? '',
+      pageNumber: json['pageNumber'] as String? ?? '',
+      tags: rawTags.map((e) => e.toString()).toList(),
+      captureMethod: CaptureMethod.values.firstWhere(
+        (m) => m.name == methodName,
+        orElse: () => CaptureMethod.text,
+      ),
+      boxLevel: (json['boxLevel'] as num?)?.toInt() ?? 1,
+      isPinned: json['isPinned'] as bool? ?? false,
+      isArchived: json['isArchived'] as bool? ?? false,
+      isDeleted: json['isDeleted'] as bool? ?? false,
+      nextReviewDateKey: json['nextReviewDateKey'] as String? ?? '',
+      lastReviewedAt: json['lastReviewedAt'] == null
+          ? null
+          : DateTime.tryParse(json['lastReviewedAt'] as String),
+      deletedAt: json['deletedAt'] == null
+          ? null
+          : DateTime.tryParse(json['deletedAt'] as String),
+      createdAt: DateTime.tryParse(json['createdAt'] as String? ?? '') ??
+          DateTime.now(),
+      updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
+          DateTime.now(),
     );
   }
 }

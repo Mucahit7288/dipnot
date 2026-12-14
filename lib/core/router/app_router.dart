@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../presentation/screens/auth_screen.dart';
 import '../../presentation/screens/library_screen.dart';
 import '../../presentation/screens/note_detail_screen.dart';
 import '../../presentation/screens/settings_screen.dart';
@@ -61,6 +62,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => NoteDetailScreen(
           noteId: state.pathParameters['noteId']!,
         ),
+      ),
+      GoRoute(
+        parentNavigatorKey: rootNavigatorKey,
+        path: '/auth',
+        builder: (context, state) => const AuthScreen(),
       ),
     ],
   );

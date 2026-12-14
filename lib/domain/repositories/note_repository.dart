@@ -21,6 +21,7 @@ abstract interface class NoteRepository {
 
   void updateNote(Note note);
   Note reviewNote(String noteId, ReviewResult result, String todayKey);
+  void restoreNoteSnapshot(Note previous);
   Note togglePin(String noteId, String todayKey);
   Note setArchived(String noteId, bool archived);
   void deleteNote(String noteId);
