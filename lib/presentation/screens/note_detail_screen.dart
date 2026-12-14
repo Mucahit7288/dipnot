@@ -9,6 +9,7 @@ import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
 import '../widgets/convert_note_to_task_sheet.dart';
 import '../widgets/edit_note_sheet.dart';
+import '../widgets/task_detail_sheet.dart';
 
 class NoteDetailScreen extends ConsumerWidget {
   const NoteDetailScreen({super.key, required this.noteId});
@@ -223,9 +224,14 @@ class NoteDetailScreen extends ConsumerWidget {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Card(
-                  child: CheckboxListTile(
-                    value: done,
-                    activeColor: palette.success,
+                  child: ListTile(
+                    onTap: () => showTaskDetailSheet(context, task),
+                    leading: Checkbox(
+                      value: done,
+                      activeColor: palette.success,
+                      onChanged: (_) =>
+                          taskRepo.toggleTaskCompletion(task.id, todayKey),
+                    ),
                     title: Text(
                       task.title,
                       style: TextStyle(
@@ -240,8 +246,7 @@ class NoteDetailScreen extends ConsumerWidget {
                         if (task.reminderTime != null) 'Saat ${task.reminderTime}',
                       ].join(' · '),
                     ),
-                    onChanged: (_) =>
-                        taskRepo.toggleTaskCompletion(task.id, todayKey),
+                    trailing: const Icon(Icons.chevron_right),
                   ),
                 ),
               );

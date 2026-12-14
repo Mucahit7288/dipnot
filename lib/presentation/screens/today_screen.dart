@@ -13,6 +13,7 @@ import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
 import '../widgets/quick_capture_sheet.dart';
 import '../widgets/review_card_deck.dart';
+import '../widgets/task_detail_sheet.dart';
 
 class TodayScreen extends ConsumerWidget {
   const TodayScreen({super.key});
@@ -293,115 +294,201 @@ class _TodayTaskTile extends ConsumerWidget {
     final isDoneToday =
         task.isHabit ? task.lastCompletedDate == todayKey : task.isCompleted;
     final streak = displayStreak(task, todayKey);
+    final isOverdue = !task.isHabit &&
+        !isDoneToday &&
+        task.dueDateKey != null &&
+        task.dueDateKey!.compareTo(todayKey) < 0;
+
+    final timeLabel = task.isHabit
+        ? task.reminderTime
+        : (task.reminderAt != null
+            ? DateFormat('HH:mm', 'tr_TR').format(task.reminderAt!)
+            : null);
 
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Checkbox(
-              value: isDoneToday,
-              activeColor: palette.success,
-              onChanged: (_) {
-                ref
-                    .read(taskRepositoryProvider)
-                    .toggleTaskCompletion(task.id, todayKey);
-              },
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            task.title,
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  decoration: isDoneToday
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                  color: isDoneToday
-                                      ? palette.textSecondary
-                                      : palette.textPrimary,
-                                ),
-                          ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => showTaskDetailSheet(context, task),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Checkbox(
+                value: isDoneToday,
+                activeColor: palette.success,
+                onChanged: (_) {
+                  ref
+                      .read(taskRepositoryProvider)
+                      .toggleTaskCompletion(task.id, todayKey);
+                  ScaffoldMessenger.of(context)
+                    ..hideCurrentSnackBar()
+                    ..showSnackBar(
+                      SnackBar(
+                        duration: const Duration(seconds: 3),
+                        content: Text(
+                          isDoneToday
+                              ? 'Tamamlama geri alındı'
+                              : 'Tamamlandı olarak işaretlendi',
                         ),
-                        if (streak > 0)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: palette.secondarySurface,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
+                        action: SnackBarAction(
+                          label: 'Geri Al',
+                          onPressed: () {
+                            ref
+                                .read(taskRepositoryProvider)
+                                .toggleTaskCompletion(task.id, todayKey);
+                          },
+                        ),
+                      ),
+                    );
+                },
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
                             child: Text(
-                              '$streak gün seri',
+                              task.title,
                               style: Theme.of(context)
                                   .textTheme
-                                  .labelSmall
+                                  .bodyLarge
                                   ?.copyWith(
-                                    color: palette.accent,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
+                                    decoration: isDoneToday
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    color: isDoneToday
+                                        ? palette.textSecondary
+                                        : palette.textPrimary,
                                   ),
                             ),
                           ),
-                      ],
-                    ),
-                    if (task.linkedNotePreview.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      InkWell(
-                        onTap: task.linkedNoteId == null
-                            ? null
-                            : () => context.push('/note/${task.linkedNoteId}'),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.menu_book_outlined,
-                              size: 14,
-                              color: palette.textSecondary,
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
+                          if (isOverdue)
+                            Container(
+                              margin: const EdgeInsets.only(left: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.accent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                               child: Text(
-                                task.linkedNotePreview,
+                                'Gecikti',
                                 style: Theme.of(context)
                                     .textTheme
-                                    .bodySmall
-                                    ?.copyWith(color: palette.textSecondary),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: palette.accent,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                               ),
+                            ),
+                          if (streak > 0)
+                            Container(
+                              margin: const EdgeInsets.only(left: 6),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.secondarySurface,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '$streak gün seri',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(
+                                      color: palette.accent,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (timeLabel != null ||
+                          task.alertLevel == AlertLevel.alarm) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            Icon(
+                              task.alertLevel == AlertLevel.alarm
+                                  ? Icons.alarm
+                                  : Icons.schedule,
+                              size: 13,
+                              color: task.alertLevel == AlertLevel.alarm
+                                  ? palette.accent
+                                  : palette.textSecondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              [
+                                ?timeLabel,
+                                if (task.alertLevel == AlertLevel.alarm)
+                                  'Tam ekran alarm',
+                              ].join(' · '),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelSmall
+                                  ?.copyWith(color: palette.textSecondary),
                             ),
                           ],
                         ),
-                      ),
+                      ],
+                      if (task.linkedNotePreview.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        InkWell(
+                          onTap: task.linkedNoteId == null
+                              ? null
+                              : () => context.push('/note/${task.linkedNoteId}'),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.menu_book_outlined,
+                                size: 14,
+                                color: palette.textSecondary,
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  task.linkedNotePreview,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .bodySmall
+                                      ?.copyWith(color: palette.textSecondary),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
-            ),
-            IconButton(
-              icon: Icon(
-                Icons.delete_outline,
-                size: 18,
-                color: palette.textSecondary,
+              IconButton(
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 18,
+                  color: palette.textSecondary,
+                ),
+                tooltip: 'Görevi sil',
+                onPressed: () {
+                  ref.read(taskRepositoryProvider).deleteTask(task.id);
+                },
               ),
-              tooltip: 'Görevi sil',
-              onPressed: () {
-                ref.read(taskRepositoryProvider).deleteTask(task.id);
-              },
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/theme/app_colors.dart';
+import '../../core/utils/logical_date.dart';
 import '../../domain/models/note.dart';
 import '../../domain/models/task.dart';
 import '../providers/app_providers.dart';
@@ -42,6 +44,9 @@ class _ConvertNoteToTaskSheetState
   RepeatType _repeatType = RepeatType.daily;
   final Set<int> _repeatDays = {1, 3, 5};
   String? _reminderTime;
+  String? _dueDateKey;
+  DateTime? _reminderAt;
+  AlertLevel _alertLevel = AlertLevel.standard;
 
   @override
   void initState() {
@@ -79,6 +84,33 @@ class _ConvertNoteToTaskSheetState
     setState(() => _reminderTime = '$hh:$mm');
   }
 
+  Future<void> _pickOneOffReminder() async {
+    final now = DateTime.now();
+    final base = _reminderAt ?? now.add(const Duration(hours: 1));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: base,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: DateTime(now.year + 3),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(base),
+    );
+    if (time == null) return;
+    setState(() {
+      _reminderAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
+      _dueDateKey = dateKey(date);
+    });
+  }
+
   void _save() {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
@@ -94,7 +126,10 @@ class _ConvertNoteToTaskSheetState
               ? (_repeatDays.toList()..sort())
               : const [],
           reminderTime: _repeatType == RepeatType.none ? null : _reminderTime,
-          dueDateKey: _repeatType == RepeatType.none ? todayKey : null,
+          dueDateKey:
+              _repeatType == RepeatType.none ? (_dueDateKey ?? todayKey) : null,
+          reminderAt: _repeatType == RepeatType.none ? _reminderAt : null,
+          alertLevel: _alertLevel,
         );
 
     Navigator.of(context).pop();
@@ -172,7 +207,32 @@ class _ConvertNoteToTaskSheetState
               }).toList(),
             ),
           ],
-          if (_repeatType != RepeatType.none) ...[
+          if (_repeatType == RepeatType.none) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _pickOneOffReminder,
+                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: Text(
+                    _reminderAt == null
+                        ? 'Hatırlatıcı zamanı seç'
+                        : DateFormat('d MMM HH:mm', 'tr_TR')
+                            .format(_reminderAt!),
+                  ),
+                ),
+                if (_reminderAt != null)
+                  IconButton(
+                    onPressed: () => setState(() {
+                      _reminderAt = null;
+                      _dueDateKey = null;
+                    }),
+                    icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Zamanı temizle',
+                  ),
+              ],
+            ),
+          ] else ...[
             const SizedBox(height: 12),
             Row(
               children: [
@@ -194,6 +254,23 @@ class _ConvertNoteToTaskSheetState
               ],
             ),
           ],
+          const SizedBox(height: 10),
+          SegmentedButton<AlertLevel>(
+            segments: const [
+              ButtonSegment(
+                value: AlertLevel.standard,
+                icon: Icon(Icons.notifications_none, size: 17),
+                label: Text('Bildirim'),
+              ),
+              ButtonSegment(
+                value: AlertLevel.alarm,
+                icon: Icon(Icons.alarm, size: 17),
+                label: Text('Tam Ekran Alarm'),
+              ),
+            ],
+            selected: {_alertLevel},
+            onSelectionChanged: (v) => setState(() => _alertLevel = v.first),
+          ),
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _save,
