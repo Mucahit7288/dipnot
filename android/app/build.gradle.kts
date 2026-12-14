@@ -10,7 +10,7 @@ if (file("google-services.json").exists()) {
 
 android {
     namespace = "com.leita.dipnot"
-    compileSdk = 36
+    compileSdkVersion("android-37.0")
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
