@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -63,6 +66,13 @@ class TodayScreen extends ConsumerWidget {
 
     final formattedDate =
         DateFormat('d MMMM EEEE', 'tr_TR').format(parseDateKey(todayKey));
+    final notifStatus = ref.watch(notificationStatusProvider).value;
+    final isMobile = !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+    final showDeniedBanner = isMobile &&
+        notifStatus != null &&
+        !notifStatus.notificationsGranted &&
+        !settings.notificationDeniedBannerDismissed &&
+        (allNotes.isNotEmpty || dueTasks.isNotEmpty);
 
     return Scaffold(
       appBar: AppBar(
@@ -82,6 +92,43 @@ class TodayScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
+          if (showDeniedBanner) ...[
+            Card(
+              color: palette.secondarySurface,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.notifications_off_outlined,
+                      color: palette.accent,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Bildirimler kapalı, tekrar zamanı gelen notlarını hatırlatamıyorum.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => ref
+                          .read(notificationPlannerProvider)
+                          .openSystemNotificationSettings(),
+                      child: const Text('Aç'),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.close, size: 18),
+                      tooltip: 'Kapat',
+                      onPressed: () => ref
+                          .read(settingsRepositoryProvider)
+                          .updateNotificationDeniedBannerDismissed(true),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+          ],
           _SectionHeader(
             title: 'Günün Hatırlama Kartları',
             trailing: dailyCards.totalDueCount > 0

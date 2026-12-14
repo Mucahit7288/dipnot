@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/logical_date.dart';
 import '../../domain/models/source.dart';
 import '../../domain/models/task.dart';
 import '../providers/app_providers.dart';
+import 'notification_permission_sheet.dart';
 
 enum _CaptureMode { note, task }
 
@@ -200,6 +202,10 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
         return;
       }
 
+      final wasFirstNote =
+          ref.read(noteRepositoryProvider).getActiveNotes().isEmpty;
+      final hostContext = rootNavigatorKey.currentContext ?? context;
+
       ref.read(noteRepositoryProvider).createNote(
             sourceId: _selectedSourceId,
             content: content,
@@ -211,7 +217,7 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
           );
 
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
+      ScaffoldMessenger.of(hostContext).showSnackBar(
         SnackBar(
           content: Text(
             _dueImmediately
@@ -220,6 +226,13 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
           ),
         ),
       );
+      if (wasFirstNote && hostContext.mounted) {
+        maybeShowContextualNotificationPrompt(
+          hostContext,
+          ref,
+          surface: 'first_note',
+        );
+      }
       return;
     }
 
@@ -230,6 +243,9 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
       );
       return;
     }
+
+    final hasReminder = _reminderTime != null || _reminderAt != null;
+    final hostContext = rootNavigatorKey.currentContext ?? context;
 
     ref.read(taskRepositoryProvider).createTask(
           title: title,
@@ -245,9 +261,16 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
         );
 
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(hostContext).showSnackBar(
       const SnackBar(content: Text('Bugün listesine eklendi')),
     );
+    if (hasReminder && hostContext.mounted) {
+      maybeShowContextualNotificationPrompt(
+        hostContext,
+        ref,
+        surface: 'first_task',
+      );
+    }
   }
 
   void _showPlannedPhaseHint(String feature) {

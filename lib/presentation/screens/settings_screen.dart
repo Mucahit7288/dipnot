@@ -3,11 +3,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/audio/sound_catalog.dart';
 import '../../core/theme/app_colors.dart';
 import '../../data/demo/demo_seed.dart';
 import '../../domain/models/task.dart';
+import '../../domain/services/notification_plan_builder.dart';
 import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
+import '../widgets/battery_guide_sheet.dart';
+import '../widgets/sound_picker_sheet.dart';
 import '../widgets/task_detail_sheet.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -221,14 +225,8 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Card(
-            child: ListTile(
-              leading: Icon(Icons.notifications_outlined, color: palette.accent),
-              title: const Text('Bildirimler & Özet Saati'),
-              subtitle: Text(
-                'Planlanan özet saati: ${settings.dailyReviewTime} · İzin ve yerel bildirim planlayıcısı Faz 3b\'de bağlanacak.',
-              ),
-            ),
+          _NotificationSettingsCard(
+            habitSlots: habitSlots,
           ),
           const SizedBox(height: 12),
           Card(
@@ -276,6 +274,222 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _NotificationSettingsCard extends ConsumerWidget {
+  const _NotificationSettingsCard({required this.habitSlots});
+
+  final int habitSlots;
+
+  Future<void> _pickReviewTime(
+    BuildContext context,
+    WidgetRef ref,
+    String current,
+  ) async {
+    final parts = current.split(':');
+    final initial = TimeOfDay(
+      hour: int.tryParse(parts.firstOrNull ?? '') ?? 9,
+      minute: int.tryParse(parts.length > 1 ? parts[1] : '') ?? 0,
+    );
+    final picked = await showTimePicker(context: context, initialTime: initial);
+    if (picked == null) return;
+    final formatted =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    ref.read(settingsRepositoryProvider).updateDailyReviewTime(formatted);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.dipnotColors;
+    final settings = ref.watch(settingsProvider);
+    final settingsRepo = ref.watch(settingsRepositoryProvider);
+    final planner = ref.watch(notificationPlannerProvider);
+    final notifStatus = ref.watch(notificationStatusProvider).value;
+    final granted = notifStatus?.notificationsGranted ?? false;
+    final exactGranted = notifStatus?.exactAlarmGranted ?? false;
+
+    final notifSound = SoundCatalog.notificationById(settings.notificationSoundId);
+    final alarmSound = SoundCatalog.alarmById(settings.alarmSoundId);
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Bildirimler & Özel Sesler',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (granted ? palette.success : palette.accent)
+                        .withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    granted ? 'İzin Açık' : 'İzin Kapalı',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: granted ? palette.success : palette.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            if (!granted) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: palette.secondarySurface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Bildirim izni kapalı olduğu için günlük tekrar ve alışkanlık hatırlatıcıları zamanlanamıyor.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: () async {
+                            final ok =
+                                await planner.requestNotificationPermission();
+                            if (!ok) {
+                              await planner.openSystemNotificationSettings();
+                            }
+                            ref.invalidate(notificationStatusProvider);
+                          },
+                          child: const Text('İzin Ver / Ayarları Aç'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            if (habitSlots > kHabitSlotWarningThreshold) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: palette.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Alışkanlık bildirim slotların $habitSlots adede ulaştı (40 üstü iOS\'ta tek seferlik görev slotlarını daraltabilir).',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: palette.accent,
+                      ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.schedule, color: palette.accent),
+              title: const Text('Günlük Özet Bildirim Saati'),
+              subtitle: Text('Her gün ${settings.dailyReviewTime}'),
+              trailing: const Icon(Icons.edit_outlined, size: 18),
+              onTap: () =>
+                  _pickReviewTime(context, ref, settings.dailyReviewTime),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.music_note_outlined, color: palette.accent),
+              title: const Text('Bildirim Sesi'),
+              subtitle: Text('${notifSound.title} · ${notifSound.description}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showSoundPickerSheet(
+                context,
+                ref,
+                category: SoundCategory.notification,
+              ),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.alarm_on_outlined, color: palette.accent),
+              title: const Text('Alarm Sesi'),
+              subtitle: Text('${alarmSound.title} · ${alarmSound.description}'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showSoundPickerSheet(
+                context,
+                ref,
+                category: SoundCategory.alarm,
+              ),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Tam Dakika Zamanlama (Android 14+)'),
+              subtitle: Text(
+                exactGranted
+                    ? 'Tam dakika alarm izni etkin'
+                    : 'Kapalıysa pil dostu yaklaşık zamanlama kullanılır',
+              ),
+              value: settings.exactAlarmEnabled && exactGranted,
+              onChanged: (val) async {
+                if (val && !exactGranted) {
+                  final ok = await planner.requestExactAlarmPermission();
+                  settingsRepo.updateExactAlarmEnabled(ok);
+                } else {
+                  settingsRepo.updateExactAlarmEnabled(val);
+                }
+                ref.invalidate(notificationStatusProvider);
+              },
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await planner.sendTestNotification(
+                      soundId: settings.notificationSoundId,
+                    );
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Test bildirimi tetiklendi (${notifSound.title})',
+                          ),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.notifications_active_outlined, size: 18),
+                  label: const Text('Test Bildirimi Gönder'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => showBatteryOptimizationGuideSheet(
+                    context,
+                    onOpenSystemSettings: planner.openSystemNotificationSettings,
+                  ),
+                  icon: const Icon(Icons.battery_saver_outlined, size: 18),
+                  label: const Text('Pil Optimizasyonu Rehberi'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
