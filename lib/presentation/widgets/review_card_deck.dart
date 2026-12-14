@@ -272,8 +272,17 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                                 MediaQuery.textScalerOf(context).scale(14) > 19;
                             final againBtn = OutlinedButton(
                               key: const Key('review_again_button'),
+                              style: OutlinedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 12,
+                                ),
+                              ),
                               onPressed: () => _commitReview(ReviewResult.again),
-                              child: const Text('Tekrar Göster'),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Tekrar Göster', maxLines: 1),
+                              ),
                             );
                             final convertBtn = IconButton.outlined(
                               key: const Key('convert_note_button'),
@@ -284,9 +293,18 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                             );
                             final rememberedBtn = FilledButton(
                               key: const Key('review_remembered_button'),
+                              style: FilledButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 12,
+                                ),
+                              ),
                               onPressed: () =>
                                   _commitReview(ReviewResult.remembered),
-                              child: const Text('Hatırladım'),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('Hatırladım', maxLines: 1),
+                              ),
                             );
 
                             if (useCompactWrap) {
