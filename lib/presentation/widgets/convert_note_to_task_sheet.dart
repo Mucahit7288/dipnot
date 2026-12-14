@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/logical_date.dart';
 import '../../domain/models/note.dart';
 import '../../domain/models/task.dart';
 import '../providers/app_providers.dart';
+import 'notification_permission_sheet.dart';
 
 const _weekdayLabels = <int, String>{
   1: 'Pzt',
@@ -117,6 +119,9 @@ class _ConvertNoteToTaskSheetState
     if (_repeatType == RepeatType.weekly && _repeatDays.isEmpty) return;
 
     final todayKey = ref.read(todayKeyProvider);
+    final hasReminder = _reminderTime != null || _reminderAt != null;
+    final hostContext = rootNavigatorKey.currentContext ?? context;
+
     ref.read(taskRepositoryProvider).createTask(
           title: title,
           linkedNoteId: widget.note.id,
@@ -133,9 +138,16 @@ class _ConvertNoteToTaskSheetState
         );
 
     Navigator.of(context).pop();
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(hostContext).showSnackBar(
       const SnackBar(content: Text('Bugün listesine eklendi')),
     );
+    if (hasReminder && hostContext.mounted) {
+      maybeShowContextualNotificationPrompt(
+        hostContext,
+        ref,
+        surface: 'first_task',
+      );
+    }
   }
 
   @override

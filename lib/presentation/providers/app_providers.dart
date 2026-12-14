@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/audio/sound_preview_service.dart';
 import '../../core/firebase/firebase_bootstrap.dart';
 import '../../core/utils/logical_date.dart';
 import '../../data/auth/auth_service.dart';
 import '../../data/in_memory/in_memory_store.dart';
+import '../../data/notifications/notification_planner_service.dart';
 import '../../domain/models/note.dart';
 import '../../domain/models/source.dart';
 import '../../domain/models/task.dart';
@@ -32,6 +34,21 @@ final authServiceProvider = Provider<AuthService>((ref) {
 
 final authSummaryProvider = StreamProvider<AuthAccountSummary>((ref) {
   return ref.watch(authServiceProvider).watchSummary();
+});
+
+final soundPreviewServiceProvider = Provider<SoundPreviewService>((ref) {
+  final service = SoundPreviewService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final notificationPlannerProvider = Provider<NotificationPlannerService>((ref) {
+  return NotificationPlannerService();
+});
+
+final notificationStatusProvider = FutureProvider<NotificationStatus>((ref) {
+  ref.watch(storeRevisionProvider);
+  return ref.watch(notificationPlannerProvider).refreshPermissions();
 });
 
 final inMemoryStoreProvider = Provider<InMemoryStore>((ref) {
