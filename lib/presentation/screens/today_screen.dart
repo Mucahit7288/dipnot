@@ -144,6 +144,7 @@ class TodayScreen extends ConsumerWidget {
                 minHeight: 6,
                 backgroundColor: palette.secondarySurface,
                 valueColor: AlwaysStoppedAnimation<Color>(palette.success),
+                semanticsLabel: 'Günlük hatırlama ilerlemesi',
               ),
             ),
           ],
@@ -361,34 +362,37 @@ class _TodayTaskTile extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Checkbox(
-                value: isDoneToday,
-                activeColor: palette.success,
-                onChanged: (_) {
-                  ref
-                      .read(taskRepositoryProvider)
-                      .toggleTaskCompletion(task.id, todayKey);
-                  ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(
-                      SnackBar(
-                        duration: const Duration(seconds: 3),
-                        content: Text(
-                          isDoneToday
-                              ? 'Tamamlama geri alındı'
-                              : 'Tamamlandı olarak işaretlendi',
+              Semantics(
+                label: '${task.title} tamamlandı olarak işaretle',
+                child: Checkbox(
+                  value: isDoneToday,
+                  activeColor: palette.success,
+                  onChanged: (_) {
+                    ref
+                        .read(taskRepositoryProvider)
+                        .toggleTaskCompletion(task.id, todayKey);
+                    ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          duration: const Duration(seconds: 3),
+                          content: Text(
+                            isDoneToday
+                                ? 'Tamamlama geri alındı'
+                                : 'Tamamlandı olarak işaretlendi',
+                          ),
+                          action: SnackBarAction(
+                            label: 'Geri Al',
+                            onPressed: () {
+                              ref
+                                  .read(taskRepositoryProvider)
+                                  .toggleTaskCompletion(task.id, todayKey);
+                            },
+                          ),
                         ),
-                        action: SnackBarAction(
-                          label: 'Geri Al',
-                          onPressed: () {
-                            ref
-                                .read(taskRepositoryProvider)
-                                .toggleTaskCompletion(task.id, todayKey);
-                          },
-                        ),
-                      ),
-                    );
-                },
+                      );
+                  },
+                ),
               ),
               Expanded(
                 child: Padding(
@@ -474,48 +478,68 @@ class _TodayTaskTile extends ConsumerWidget {
                               color: task.alertLevel == AlertLevel.alarm
                                   ? palette.accent
                                   : palette.textSecondary,
+                              semanticLabel: task.alertLevel == AlertLevel.alarm
+                                  ? 'Tam ekran alarm'
+                                  : 'Hatırlatma saati',
                             ),
                             const SizedBox(width: 4),
-                            Text(
-                              [
-                                ?timeLabel,
-                                if (task.alertLevel == AlertLevel.alarm)
-                                  'Tam ekran alarm',
-                              ].join(' · '),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .labelSmall
-                                  ?.copyWith(color: palette.textSecondary),
+                            Expanded(
+                              child: Text(
+                                [
+                                  ?timeLabel,
+                                  if (task.alertLevel == AlertLevel.alarm)
+                                    'Tam ekran alarm',
+                                ].join(' · '),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelSmall
+                                    ?.copyWith(color: palette.textSecondary),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ],
                         ),
                       ],
                       if (task.linkedNotePreview.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        InkWell(
-                          onTap: task.linkedNoteId == null
-                              ? null
-                              : () => context.push('/note/${task.linkedNoteId}'),
-                          child: Row(
-                            children: [
-                              Icon(
-                                Icons.menu_book_outlined,
-                                size: 14,
-                                color: palette.textSecondary,
+                        Semantics(
+                          button: task.linkedNoteId != null,
+                          label: 'Bağlı not: ${task.linkedNotePreview}',
+                          hint: task.linkedNoteId != null
+                              ? 'Not detayını aç'
+                              : null,
+                          child: InkWell(
+                            onTap: task.linkedNoteId == null
+                                ? null
+                                : () =>
+                                    context.push('/note/${task.linkedNoteId}'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 48),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_outlined,
+                                    size: 14,
+                                    color: palette.textSecondary,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      task.linkedNotePreview,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                              color: palette.textSecondary),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 5),
-                              Expanded(
-                                child: Text(
-                                  task.linkedNotePreview,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(color: palette.textSecondary),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
                         ),
                       ],
@@ -529,7 +553,7 @@ class _TodayTaskTile extends ConsumerWidget {
                   size: 18,
                   color: palette.textSecondary,
                 ),
-                tooltip: 'Görevi sil',
+                tooltip: '${task.title} görevini sil',
                 onPressed: () {
                   ref.read(taskRepositoryProvider).deleteTask(task.id);
                 },

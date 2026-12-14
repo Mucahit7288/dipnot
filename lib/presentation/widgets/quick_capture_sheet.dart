@@ -408,23 +408,29 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
           ),
           if (_isDictating) ...[
             const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: palette.accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: palette.accent.withValues(alpha: 0.4)),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.graphic_eq, color: palette.accent, size: 18),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'Türkçe sesli dikte açık — konuşmaya başlayabilirsin...',
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: palette.accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border:
+                      Border.all(color: palette.accent.withValues(alpha: 0.4)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.graphic_eq, color: palette.accent, size: 18),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Türkçe sesli dikte açık — konuşmaya başlayabilirsin...',
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -546,9 +552,16 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
               Wrap(
                 spacing: 6,
                 children: _weekdayChips.entries.map((entry) {
+                  final isSelected = _repeatDays.contains(entry.key);
                   return FilterChip(
                     label: Text(entry.value),
-                    selected: _repeatDays.contains(entry.key),
+                    selected: isSelected,
+                    labelStyle: TextStyle(
+                      color:
+                          isSelected ? palette.onAccent : palette.textPrimary,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                    ),
                     onSelected: (selected) {
                       setState(() {
                         if (selected) {
@@ -583,6 +596,7 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
                         _dueDateKey = null;
                       }),
                       icon: const Icon(Icons.close, size: 18),
+                      tooltip: 'Hatırlatıcı zamanını temizle',
                     ),
                 ],
               ),
@@ -603,6 +617,7 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
                     IconButton(
                       onPressed: () => setState(() => _reminderTime = null),
                       icon: const Icon(Icons.close, size: 18),
+                      tooltip: 'Hatırlatma saatini temizle',
                     ),
                 ],
               ),

@@ -5,12 +5,14 @@ import 'package:intl/intl.dart';
 
 import '../../core/audio/sound_catalog.dart';
 import '../../core/theme/app_colors.dart';
+import '../../data/auth/account_deletion_service.dart';
 import '../../data/demo/demo_seed.dart';
 import '../../domain/models/task.dart';
 import '../../domain/services/notification_plan_builder.dart';
 import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
 import '../widgets/battery_guide_sheet.dart';
+import '../widgets/export_data_sheet.dart';
 import '../widgets/sound_picker_sheet.dart';
 import '../widgets/task_detail_sheet.dart';
 
@@ -52,16 +54,17 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          'Yaklaşan Hatırlatıcılar & Alışkanlıklar',
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                        ),
+                      Text(
+                        'Yaklaşan Hatırlatıcılar & Alışkanlıklar',
+                        style:
+                            Theme.of(context).textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -148,15 +151,24 @@ class SettingsScreen extends ConsumerWidget {
                     segments: const [
                       ButtonSegment(
                         value: ThemeMode.system,
-                        label: Text('Sistem'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Sistem'),
+                        ),
                       ),
                       ButtonSegment(
                         value: ThemeMode.light,
-                        label: Text('Açık'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Açık'),
+                        ),
                       ),
                       ButtonSegment(
                         value: ThemeMode.dark,
-                        label: Text('Koyu'),
+                        label: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Koyu'),
+                        ),
                       ),
                     ],
                     selected: {settings.themeMode},
@@ -230,47 +242,150 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Card(
-            child: ListTile(
-              leading: Icon(Icons.cloud_outlined, color: palette.accent),
-              title: const Text('Bulut Hesabı & Senkronizasyon'),
-              subtitle: Consumer(
-                builder: (context, ref, _) {
-                  final auth = ref.watch(authSummaryProvider).value;
-                  if (auth != null && auth.isSignedIn) {
-                    return Text(
-                      'Bağlı hesap: ${auth.email ?? auth.uid} · Firestore eur3',
-                    );
-                  }
-                  if (auth != null && auth.isFirebaseConfigured) {
+            child: MergeSemantics(
+              child: ListTile(
+                leading: Icon(Icons.cloud_outlined, color: palette.accent),
+                title: const Text('Bulut Hesabı & Senkronizasyon'),
+                subtitle: Consumer(
+                  builder: (context, ref, _) {
+                    final auth = ref.watch(authSummaryProvider).value;
+                    if (auth != null && auth.isSignedIn) {
+                      return Text(
+                        'Bağlı hesap: ${auth.email ?? auth.uid} · Firestore eur3',
+                      );
+                    }
+                    if (auth != null && auth.isFirebaseConfigured) {
+                      return const Text(
+                        'Firebase hazır · Cihazlar arası eşitleme için giriş yap',
+                      );
+                    }
                     return const Text(
-                      'Firebase hazır · Cihazlar arası eşitleme için giriş yap',
+                      'Çevrimdışı yerel depo aktif (cihazında kalıcı). Bulut hesabı ekranını aç.',
                     );
-                  }
-                  return const Text(
-                    'Çevrimdışı yerel depo aktif (cihazında kalıcı). Bulut hesabı ekranını aç.',
-                  );
-                },
+                  },
+                ),
+                trailing: const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+                onTap: () => context.push('/auth'),
               ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/auth'),
             ),
           ),
           const SizedBox(height: 12),
           Card(
-            child: ListTile(
-              leading: Icon(Icons.auto_stories_outlined, color: palette.accent),
-              title: const Text('Örnek Kitap & Alışkanlık Verisi Yükle'),
-              subtitle: const Text(
-                'Atomik Alışkanlıklar ve Derin Çalışma notlarıyla hızlıca dene',
-              ),
-              onTap: () {
-                DemoSeed.seed(ref.read(inMemoryStoreProvider));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Örnek kitap notları ve alışkanlıklar yüklendi'),
+            child: Column(
+              children: [
+                MergeSemantics(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.download_outlined,
+                      color: palette.accent,
+                    ),
+                    title: const Text('Verileri Dışa Aktar / Yedekle'),
+                    subtitle: const Text('JSON tam yedek veya Markdown (.md)'),
+                    trailing:
+                        const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+                    onTap: () => showExportDataSheet(context, ref),
                   ),
-                );
-              },
+                ),
+                const Divider(height: 1),
+                SwitchListTile.adaptive(
+                  title: const Text('Anonim Analitik & Çökme Takibi'),
+                  subtitle: const Text(
+                    'Varsayılan kapalıdır; not ve kitap içerikleri asla paylaşılmaz',
+                  ),
+                  value: settings.analyticsConsent,
+                  onChanged: (val) =>
+                      settingsRepo.updateAnalyticsConsent(val),
+                ),
+                const Divider(height: 1),
+                MergeSemantics(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.privacy_tip_outlined,
+                      color: palette.textSecondary,
+                    ),
+                    title: const Text('KVKK Aydınlatma Metni'),
+                    trailing:
+                        const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+                    onTap: () => context.push('/kvkk'),
+                  ),
+                ),
+                const Divider(height: 1),
+                MergeSemantics(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.delete_forever_outlined,
+                      color: palette.accent,
+                    ),
+                    title: Text(
+                      'Tüm Verileri & Hesabı Sil',
+                      style: TextStyle(
+                        color: palette.accent,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'Yerel depo, bildirimler ve varsa bulut hesabı temizlenir',
+                    ),
+                    onTap: () async {
+                      final confirmed = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Tüm veriler silinsin mi?'),
+                          content: const Text(
+                            'Bu işlem cihazdaki tüm notlarını, kitaplarını, alışkanlıklarını ve varsa bulut oturumunu kalıcı olarak temizler.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              child: const Text('İptal'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: const Text('Kalıcı Olarak Sil'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (confirmed == true && context.mounted) {
+                        await AccountDeletionService.deleteAllLocalAndCloudData(
+                          store: ref.read(inMemoryStoreProvider),
+                          notifications: ref.read(notificationPlannerProvider),
+                          firebaseStatus: ref.read(firebaseBootstrapProvider),
+                        );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Tüm veriler temizlendi'),
+                            ),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: MergeSemantics(
+              child: ListTile(
+                leading:
+                    Icon(Icons.auto_stories_outlined, color: palette.accent),
+                title: const Text('Örnek Kitap & Alışkanlık Verisi Yükle'),
+                subtitle: const Text(
+                  'Atomik Alışkanlıklar ve Derin Çalışma notlarıyla hızlıca dene',
+                ),
+                onTap: () {
+                  DemoSeed.seed(ref.read(inMemoryStoreProvider));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content:
+                          Text('Örnek kitap notları ve alışkanlıklar yüklendi'),
+                    ),
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -320,15 +435,16 @@ class _NotificationSettingsCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Expanded(
-                  child: Text(
-                    'Bildirimler & Özel Sesler',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                  ),
+                Text(
+                  'Bildirimler & Özel Sesler',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -403,37 +519,49 @@ class _NotificationSettingsCard extends ConsumerWidget {
               ),
             ],
             const SizedBox(height: 8),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.schedule, color: palette.accent),
-              title: const Text('Günlük Özet Bildirim Saati'),
-              subtitle: Text('Her gün ${settings.dailyReviewTime}'),
-              trailing: const Icon(Icons.edit_outlined, size: 18),
-              onTap: () =>
-                  _pickReviewTime(context, ref, settings.dailyReviewTime),
-            ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.music_note_outlined, color: palette.accent),
-              title: const Text('Bildirim Sesi'),
-              subtitle: Text('${notifSound.title} · ${notifSound.description}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showSoundPickerSheet(
-                context,
-                ref,
-                category: SoundCategory.notification,
+            MergeSemantics(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.schedule, color: palette.accent),
+                title: const Text('Günlük Özet Bildirim Saati'),
+                subtitle: Text('Her gün ${settings.dailyReviewTime}'),
+                trailing: const ExcludeSemantics(
+                  child: Icon(Icons.edit_outlined, size: 18),
+                ),
+                onTap: () =>
+                    _pickReviewTime(context, ref, settings.dailyReviewTime),
               ),
             ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.alarm_on_outlined, color: palette.accent),
-              title: const Text('Alarm Sesi'),
-              subtitle: Text('${alarmSound.title} · ${alarmSound.description}'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showSoundPickerSheet(
-                context,
-                ref,
-                category: SoundCategory.alarm,
+            MergeSemantics(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.music_note_outlined, color: palette.accent),
+                title: const Text('Bildirim Sesi'),
+                subtitle:
+                    Text('${notifSound.title} · ${notifSound.description}'),
+                trailing:
+                    const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+                onTap: () => showSoundPickerSheet(
+                  context,
+                  ref,
+                  category: SoundCategory.notification,
+                ),
+              ),
+            ),
+            MergeSemantics(
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.alarm_on_outlined, color: palette.accent),
+                title: const Text('Alarm Sesi'),
+                subtitle:
+                    Text('${alarmSound.title} · ${alarmSound.description}'),
+                trailing:
+                    const ExcludeSemantics(child: Icon(Icons.chevron_right)),
+                onTap: () => showSoundPickerSheet(
+                  context,
+                  ref,
+                  category: SoundCategory.alarm,
+                ),
               ),
             ),
             SwitchListTile.adaptive(

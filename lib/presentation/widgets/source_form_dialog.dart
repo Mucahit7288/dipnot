@@ -73,34 +73,47 @@ Future<Source?> showSourceFormDialog(
                 ),
                 const SizedBox(height: 8),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: 4,
+                  runSpacing: 4,
                   children: List.generate(kSourceSpineColors.length, (i) {
                     final color = kSourceSpineColors[i];
                     final selected = selectedColorIndex == i;
-                    return InkWell(
-                      onTap: () => setDialogState(() => selectedColorIndex = i),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: color,
-                          shape: BoxShape.circle,
-                          border: selected
-                              ? Border.all(
-                                  color: Theme.of(ctx).colorScheme.onSurface,
-                                  width: 2.5,
-                                )
-                              : null,
+                    return Semantics(
+                      button: true,
+                      selected: selected,
+                      label: 'Sırt rengi: ${sourceSpineColorName(i)}',
+                      child: InkWell(
+                        onTap: () =>
+                            setDialogState(() => selectedColorIndex = i),
+                        borderRadius: BorderRadius.circular(24),
+                        child: SizedBox(
+                          width: 48,
+                          height: 48,
+                          child: Center(
+                            child: Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                                border: selected
+                                    ? Border.all(
+                                        color:
+                                            Theme.of(ctx).colorScheme.onSurface,
+                                        width: 2.5,
+                                      )
+                                    : null,
+                              ),
+                              child: selected
+                                  ? const Icon(
+                                      Icons.check,
+                                      size: 16,
+                                      color: Colors.white,
+                                    )
+                                  : null,
+                            ),
+                          ),
                         ),
-                        child: selected
-                            ? const Icon(
-                                Icons.check,
-                                size: 16,
-                                color: Colors.white,
-                              )
-                            : null,
                       ),
                     );
                   }),

@@ -122,7 +122,7 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: palette.textPrimary,
-          side: BorderSide(color: palette.borderSubtle),
+          side: BorderSide(color: palette.textSecondary.withValues(alpha: 0.55)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -131,6 +131,7 @@ class AppTheme {
       chipTheme: ChipThemeData(
         backgroundColor: palette.secondarySurface,
         selectedColor: palette.accent,
+        checkmarkColor: palette.onAccent,
         labelStyle: textTheme.labelMedium?.copyWith(color: palette.textPrimary),
         secondaryLabelStyle:
             textTheme.labelMedium?.copyWith(color: palette.onAccent),
@@ -148,7 +149,9 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: palette.borderSubtle),
+          borderSide: BorderSide(
+            color: palette.textSecondary.withValues(alpha: 0.55),
+          ),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),

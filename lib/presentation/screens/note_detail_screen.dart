@@ -146,20 +146,24 @@ class NoteDetailScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 12),
-          Row(
-            children: List.generate(6, (i) {
-              final active = i < note.boxLevel;
-              return Expanded(
-                child: Container(
-                  height: 5,
-                  margin: EdgeInsets.only(right: i < 5 ? 6 : 0),
-                  decoration: BoxDecoration(
-                    color: active ? palette.accent : palette.secondarySurface,
-                    borderRadius: BorderRadius.circular(3),
+          Semantics(
+            label: 'Leitner seviyesi ${note.boxLevel} / 6',
+            excludeSemantics: true,
+            child: Row(
+              children: List.generate(6, (i) {
+                final active = i < note.boxLevel;
+                return Expanded(
+                  child: Container(
+                    height: 5,
+                    margin: EdgeInsets.only(right: i < 5 ? 6 : 0),
+                    decoration: BoxDecoration(
+                      color: active ? palette.accent : palette.secondarySurface,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
                   ),
-                ),
-              );
-            }),
+                );
+              }),
+            ),
           ),
           const SizedBox(height: 20),
           Card(
@@ -226,11 +230,14 @@ class NoteDetailScreen extends ConsumerWidget {
                 child: Card(
                   child: ListTile(
                     onTap: () => showTaskDetailSheet(context, task),
-                    leading: Checkbox(
-                      value: done,
-                      activeColor: palette.success,
-                      onChanged: (_) =>
-                          taskRepo.toggleTaskCompletion(task.id, todayKey),
+                    leading: Semantics(
+                      label: '${task.title} tamamlandı olarak işaretle',
+                      child: Checkbox(
+                        value: done,
+                        activeColor: palette.success,
+                        onChanged: (_) =>
+                            taskRepo.toggleTaskCompletion(task.id, todayKey),
+                      ),
                     ),
                     title: Text(
                       task.title,

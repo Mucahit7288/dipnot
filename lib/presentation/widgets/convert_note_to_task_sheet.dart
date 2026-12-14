@@ -206,6 +206,10 @@ class _ConvertNoteToTaskSheetState
                 return FilterChip(
                   label: Text(entry.value),
                   selected: selected,
+                  labelStyle: TextStyle(
+                    color: selected ? palette.onAccent : palette.textPrimary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
                   onSelected: (value) {
                     setState(() {
                       if (value) {

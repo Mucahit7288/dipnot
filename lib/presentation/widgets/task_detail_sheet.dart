@@ -219,9 +219,14 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
             Wrap(
               spacing: 6,
               children: _weekdayChips.entries.map((entry) {
+                final selected = _repeatDays.contains(entry.key);
                 return FilterChip(
                   label: Text(entry.value),
-                  selected: _repeatDays.contains(entry.key),
+                  selected: selected,
+                  labelStyle: TextStyle(
+                    color: selected ? palette.onAccent : palette.textPrimary,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  ),
                   onSelected: (selected) {
                     setState(() {
                       if (selected) {
@@ -283,6 +288,7 @@ class _TaskDetailSheetState extends ConsumerState<_TaskDetailSheet> {
                   IconButton(
                     onPressed: () => setState(() => _reminderTime = null),
                     icon: const Icon(Icons.close, size: 18),
+                    tooltip: 'Saati temizle',
                   ),
               ],
             ),

@@ -111,6 +111,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   ? null
                   : IconButton(
                       icon: const Icon(Icons.close),
+                      tooltip: 'Aramayı temizle',
                       onPressed: () {
                         _searchController.clear();
                         ref.read(searchQueryProvider.notifier).clear();
@@ -121,7 +122,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
           if (topTags.isNotEmpty) ...[
             const SizedBox(height: 10),
             SizedBox(
-              height: 36,
+              height: 48,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 itemCount: topTags.length,
@@ -133,6 +134,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   return FilterChip(
                     label: Text(tagQuery),
                     selected: isSelected,
+                    labelStyle: TextStyle(
+                      color:
+                          isSelected ? palette.onAccent : palette.textPrimary,
+                      fontWeight:
+                          isSelected ? FontWeight.w600 : FontWeight.w500,
+                    ),
                     onSelected: (selected) {
                       final next = selected ? tagQuery : '';
                       _searchController.text = next;
@@ -252,83 +259,100 @@ class _SourceShelfCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.dipnotColors;
+    final brightness = Theme.of(context).brightness;
     final spineColor = sourceSpineColor(source.colorIndex);
+    final iconFg = sourceSpineIconColor(source.colorIndex, brightness);
     return Card(
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(width: 6, color: spineColor),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
-                  child: Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: spineColor.withValues(alpha: 0.14),
-                        foregroundColor: spineColor,
-                        child: Icon(sourceTypeIcon(source.type)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              source.title,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 15,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              [
-                                if (!source.isSystem)
-                                  sourceTypeLabel(source.type),
-                                if (source.author.isNotEmpty) source.author,
-                                '$noteCount not',
-                              ].join(' · '),
-                              style: TextStyle(
-                                color: palette.textSecondary,
-                                fontSize: 13,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: onEdit,
-                        icon: Icon(
-                          Icons.edit_outlined,
-                          size: 19,
-                          color: palette.textSecondary,
-                        ),
-                        tooltip: 'Kaynağı düzenle',
-                      ),
-                      if (onDelete != null)
-                        IconButton(
-                          onPressed: onDelete,
-                          icon: Icon(
-                            Icons.delete_outline,
-                            size: 19,
-                            color: palette.textSecondary,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ExcludeSemantics(
+              child: Container(width: 6, color: spineColor),
+            ),
+            Expanded(
+              child: MergeSemantics(
+                child: InkWell(
+                  onTap: onTap,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          backgroundColor: iconFg.withValues(alpha: 0.16),
+                          foregroundColor: iconFg,
+                          child: Icon(
+                            sourceTypeIcon(source.type),
+                            semanticLabel: sourceTypeLabel(source.type),
                           ),
-                          tooltip: 'Kaynağı sil',
                         ),
-                      Icon(Icons.chevron_right, color: palette.textSecondary),
-                    ],
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                source.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  if (!source.isSystem)
+                                    sourceTypeLabel(source.type),
+                                  if (source.author.isNotEmpty) source.author,
+                                  '$noteCount not',
+                                ].join(' · '),
+                                style: TextStyle(
+                                  color: palette.textSecondary,
+                                  fontSize: 13,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+            IconButton(
+              onPressed: onEdit,
+              icon: Icon(
+                Icons.edit_outlined,
+                size: 19,
+                color: palette.textSecondary,
+              ),
+              tooltip: '${source.title} kaynağını düzenle',
+            ),
+            if (onDelete != null)
+              IconButton(
+                onPressed: onDelete,
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 19,
+                  color: palette.textSecondary,
+                ),
+                tooltip: '${source.title} kaynağını sil',
+              ),
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ExcludeSemantics(
+                child: Icon(
+                  Icons.chevron_right,
+                  color: palette.textSecondary,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
