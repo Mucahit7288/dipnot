@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/audio/sound_catalog.dart';
+import '../../core/design/design_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/app_theme.dart';
 import '../providers/app_providers.dart';
 
 Future<void> showSoundPickerSheet(
@@ -13,6 +15,7 @@ Future<void> showSoundPickerSheet(
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
+    isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
     builder: (_) => _SoundPickerSheet(category: category),
@@ -36,8 +39,8 @@ class _SoundPickerSheet extends ConsumerWidget {
         ? settings.notificationSoundId
         : settings.alarmSoundId;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,40 +49,91 @@ class _SoundPickerSheet extends ConsumerWidget {
             category == SoundCategory.notification
                 ? 'Bildirim Sesi Seç'
                 : 'Alarm Sesi Seç',
-            style: Theme.of(context)
-                .textTheme
-                .titleLarge
-                ?.copyWith(fontWeight: FontWeight.w700),
+            style: AppTheme.editorialDisplayStyle(
+              context,
+              fontSize: 24,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Dokunduğunda sesi anında önizleyebilirsin.',
+            '${sounds.length} stüdyo kalitesinde ses · Dokunduğunda anında önizleyebilirsin.',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
                   color: palette.textSecondary,
                 ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           ...sounds.map((sound) {
             final selected = sound.id == currentId;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Card(
-                color: selected ? palette.secondarySurface : null,
+                color: selected
+                    ? palette.secondarySurface
+                    : palette.cardSurface,
+                shape: RoundedRectangleBorder(
+                  borderRadius:
+                      BorderRadius.circular(DipnotDesignConfig.bentoRadius),
+                  side: BorderSide(
+                    color: selected ? palette.accent : palette.borderSubtle,
+                    width: selected ? 1.4 : DipnotDesignConfig.hairline,
+                  ),
+                ),
                 child: ListTile(
+                  contentPadding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
                   leading: Icon(
                     selected
                         ? Icons.radio_button_checked
                         : Icons.radio_button_off,
                     color: selected ? palette.accent : palette.textSecondary,
                   ),
-                  title: Text(
-                    sound.title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  title: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        sound.title,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: selected
+                              ? palette.cardSurface
+                              : palette.secondarySurface,
+                          borderRadius: BorderRadius.circular(
+                            DipnotDesignConfig.pillRadius,
+                          ),
+                        ),
+                        child: Text(
+                          sound.durationLabel,
+                          style:
+                              Theme.of(context).textTheme.labelSmall?.copyWith(
+                                    color: palette.textSecondary,
+                                    fontWeight: FontWeight.w600,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                        ),
+                      ),
+                    ],
                   ),
-                  subtitle: Text(sound.description),
+                  subtitle: Text(
+                    sound.description,
+                    style: TextStyle(color: palette.textSecondary),
+                  ),
                   trailing: IconButton(
                     icon: Icon(Icons.volume_up_outlined, color: palette.accent),
                     tooltip: 'Sesi dinle',
+                    constraints: const BoxConstraints(
+                      minWidth: DipnotDesignConfig.minTouchTarget,
+                      minHeight: DipnotDesignConfig.minTouchTarget,
+                    ),
                     onPressed: () => preview.playOnce(sound),
                   ),
                   onTap: () {

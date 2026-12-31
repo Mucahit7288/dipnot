@@ -23,7 +23,14 @@
   - [x] `flutter test --no-pub`: **43 / 43 geçti** (Light/Dark/2.0x A11y dahil).
   - [x] `flutter build apk --debug`: Başarılı (`build\app\outputs\flutter-apk\app-debug.apk`).
   - [x] Android emülatör (`leita_api34`) Açık & Koyu tema ekran görüntüleri incelendi, `logcat` sıfır çökme.
-  - [~] `main` branch'e `--no-ff` merge ve ardından `feat/audio-upgrade-mixkit-studio-sounds` ses yükseltmesi.
+  - [x] `feat/ui-redesign-editorial-v2` branch'i `main` içine `--no-ff` ile birleştirildi.
+- [x] **Faz 5 — Mixkit Stüdyo Ses Yükseltmesi (`feat/audio-upgrade-mixkit-studio-sounds`):**
+  - [x] 10 adet telifsiz Mixkit `.wav` stüdyo sesi indirildi, 44.1kHz 16-bit PCM mono WAV formatına `-1 dBFS` tepe normalizasyonu ve 5ms yumuşak giriş/çıkış ile dönüştürüldü (`assets/sounds/` & `android/app/src/main/res/raw/`).
+  - [x] `SoundCatalog` 5 bildirim + 5 melodik alarm sesine yükseltildi, `durationLabel` eklendi.
+  - [x] `SoundPickerSheet` Editorial v2 tasarımına taşındı (`isScrollControlled: true`, kaydırılabilir liste, süre kapsülü, seçili kenarlık vurgusu).
+  - [x] `test/domain/notification_plan_builder_test.dart` 5+5 sayı ve `RIFF/WAVE` başlık doğrulamasıyla güncellendi.
+  - [x] `flutter analyze --no-pub` (0 sorun), `flutter test --no-pub` (**43 / 43 geçti**), `flutter build apk --debug` (başarılı).
+  - [x] Emülatörde (`leita_api34`) koyu mod `SoundPickerSheet`, `Ayarlar` ve cilalı açık mod `Bugün` ekran görüntüleriyle canlı doğrulandı.
 
 ## Yakalanan & Düzeltilen Gerçek Mobil Hatalar
 1. `dateKeyFromDate` → `dateKey` çağrısı (`dipnot_ui_kit.dart`).
