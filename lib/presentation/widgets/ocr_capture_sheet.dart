@@ -8,6 +8,7 @@ import '../../data/capture/ocr_capture_service.dart';
 Future<String?> showOcrCaptureSheet(BuildContext context) {
   return showModalBottomSheet<String>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,

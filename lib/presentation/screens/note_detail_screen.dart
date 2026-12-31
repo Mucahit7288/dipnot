@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design/design_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/models/note.dart';
 import '../../domain/services/task_schedule_engine.dart';
 import '../providers/app_providers.dart';
 import '../widgets/convert_note_to_task_sheet.dart';
+import '../widgets/dipnot_ui_kit.dart';
 import '../widgets/edit_note_sheet.dart';
 import '../widgets/task_detail_sheet.dart';
 
@@ -86,8 +88,9 @@ class NoteDetailScreen extends ConsumerWidget {
               note.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
               color: note.isPinned ? palette.accent : null,
             ),
-            tooltip:
-                note.isPinned ? 'Sabitlemeyi kaldır' : 'Sabitle (en fazla 7 gün)',
+            tooltip: note.isPinned
+                ? 'Sabitlemeyi kaldır'
+                : 'Sabitle (en fazla 7 gün)',
           ),
           IconButton(
             onPressed: () {
@@ -116,7 +119,12 @@ class NoteDetailScreen extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
+        padding: const EdgeInsets.fromLTRB(
+          DipnotDesignConfig.pageHorizontalPadding,
+          12,
+          DipnotDesignConfig.pageHorizontalPadding,
+          40,
+        ),
         children: [
           Wrap(
             spacing: 8,
@@ -145,7 +153,7 @@ class NoteDetailScreen extends ConsumerWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Semantics(
             label: 'Leitner seviyesi ${note.boxLevel} / 6',
             excludeSemantics: true,
@@ -154,11 +162,12 @@ class NoteDetailScreen extends ConsumerWidget {
                 final active = i < note.boxLevel;
                 return Expanded(
                   child: Container(
-                    height: 5,
+                    height: 6,
                     margin: EdgeInsets.only(right: i < 5 ? 6 : 0),
                     decoration: BoxDecoration(
                       color: active ? palette.accent : palette.secondarySurface,
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius:
+                          BorderRadius.circular(DipnotDesignConfig.pillRadius),
                     ),
                   ),
                 );
@@ -168,15 +177,15 @@ class NoteDetailScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(24),
               child: Text(
                 note.content,
-                style: AppTheme.quoteStyle(context, fontSize: 21, height: 1.55),
+                style: AppTheme.quoteStyle(context, fontSize: 22, height: 1.56),
               ),
             ),
           ),
           if (note.reflection.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             Text(
               'Kişisel Yorumun',
               style: Theme.of(context).textTheme.titleSmall?.copyWith(
@@ -185,13 +194,28 @@ class NoteDetailScreen extends ConsumerWidget {
                   ),
             ),
             const SizedBox(height: 8),
-            Card(
-              color: palette.secondarySurface,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text(
-                  note.reflection,
-                  style: Theme.of(context).textTheme.bodyLarge,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(
+                DipnotDesignConfig.bentoRadius,
+              ),
+              child: ColoredBox(
+                color: palette.secondarySurface,
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(width: 3.5, color: palette.accent),
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(
+                            note.reflection,
+                            style: Theme.of(context).textTheme.bodyLarge,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -211,51 +235,31 @@ class NoteDetailScreen extends ConsumerWidget {
             label: const Text('Göreve veya Alışkanlığa Çevir'),
           ),
           if (linkedTasks.isNotEmpty) ...[
-            const SizedBox(height: 24),
+            const SizedBox(height: 28),
             Text(
               'Bağlı Görev & Alışkanlıklar (${linkedTasks.length})',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: palette.textSecondary,
-                  ),
+              style: AppTheme.editorialDisplayStyle(
+                context,
+                fontSize: 19,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             ...linkedTasks.map((task) {
               final done = task.isHabit
                   ? task.lastCompletedDate == todayKey
                   : task.isCompleted;
               final streak = displayStreak(task, todayKey);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Card(
-                  child: ListTile(
-                    onTap: () => showTaskDetailSheet(context, task),
-                    leading: Semantics(
-                      label: '${task.title} tamamlandı olarak işaretle',
-                      child: Checkbox(
-                        value: done,
-                        activeColor: palette.success,
-                        onChanged: (_) =>
-                            taskRepo.toggleTaskCompletion(task.id, todayKey),
-                      ),
-                    ),
-                    title: Text(
-                      task.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        decoration: done ? TextDecoration.lineThrough : null,
-                      ),
-                    ),
-                    subtitle: Text(
-                      [
-                        task.isHabit ? 'Alışkanlık' : 'Tek seferlik görev',
-                        if (streak > 0) '$streak gün seri',
-                        if (task.reminderTime != null) 'Saat ${task.reminderTime}',
-                      ].join(' · '),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                  ),
-                ),
+              return DipnotSplitTaskRow(
+                leadingTop: task.reminderTime ?? (task.isHabit ? 'Ritim' : 'Tek'),
+                leadingBottom: task.isHabit ? 'Alışkanlık' : 'Görev',
+                title: task.title,
+                badgeText: streak > 0 ? '$streak gün seri' : null,
+                isCompleted: done,
+                toggleTooltip: '${task.title} tamamlandı olarak işaretle',
+                onTap: () => showTaskDetailSheet(context, task),
+                onToggle: () =>
+                    taskRepo.toggleTaskCompletion(task.id, todayKey),
               );
             }),
           ],

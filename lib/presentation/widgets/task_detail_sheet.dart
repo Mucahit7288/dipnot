@@ -21,6 +21,7 @@ const _weekdayChips = <int, String>{
 Future<void> showTaskDetailSheet(BuildContext context, Task task) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,

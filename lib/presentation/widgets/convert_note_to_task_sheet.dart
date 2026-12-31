@@ -23,6 +23,7 @@ const _weekdayLabels = <int, String>{
 Future<void> showConvertNoteToTaskSheet(BuildContext context, Note note) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,

@@ -37,6 +37,7 @@ Future<void> maybeShowContextualNotificationPrompt(
 
   await showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
     showDragHandle: true,
     builder: (ctx) {

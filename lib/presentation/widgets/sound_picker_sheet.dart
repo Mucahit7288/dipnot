@@ -12,6 +12,7 @@ Future<void> showSoundPickerSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     useSafeArea: true,
     showDragHandle: true,
     builder: (_) => _SoundPickerSheet(category: category),

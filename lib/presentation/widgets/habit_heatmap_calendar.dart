@@ -148,20 +148,29 @@ class HabitHeatmapCalendar extends StatelessWidget {
               },
             ),
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _LegendDot(
-                  color: palette.success,
-                  label: 'Tamamlandı',
-                  showCheck: true,
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _LegendDot(
+                      color: palette.success,
+                      label: 'Tamamlandı',
+                      showCheck: true,
+                    ),
+                    _LegendDot(
+                      color: palette.cardSurface,
+                      border: palette.textSecondary.withValues(alpha: 0.55),
+                      label: 'Planlı',
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                _LegendDot(
-                  color: palette.cardSurface,
-                  border: palette.textSecondary.withValues(alpha: 0.55),
-                  label: 'Planlı',
-                ),
-                const Spacer(),
                 Text(
                   'Seri: $streak gün',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
