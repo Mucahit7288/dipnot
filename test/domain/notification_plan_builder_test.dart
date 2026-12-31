@@ -130,16 +130,24 @@ void main() {
   });
 
   test('all cataloged notification and alarm WAV files exist on disk', () {
+    expect(SoundCatalog.notificationSounds.length, 5);
+    expect(SoundCatalog.alarmSounds.length, 5);
+
     for (final sound in [
       ...SoundCatalog.notificationSounds,
       ...SoundCatalog.alarmSounds,
     ]) {
-      expect(File('assets/${sound.assetPath}').existsSync(), isTrue);
-      expect(
-        File('android/app/src/main/res/raw/${sound.androidRawResource}.wav')
-            .existsSync(),
-        isTrue,
-      );
+      final assetFile = File('assets/${sound.assetPath}');
+      final rawFile =
+          File('android/app/src/main/res/raw/${sound.androidRawResource}.wav');
+      expect(assetFile.existsSync(), isTrue);
+      expect(rawFile.existsSync(), isTrue);
+
+      final bytes = assetFile.readAsBytesSync();
+      expect(bytes.length, greaterThan(44));
+      expect(String.fromCharCodes(bytes.sublist(0, 4)), 'RIFF');
+      expect(String.fromCharCodes(bytes.sublist(8, 12)), 'WAVE');
+      expect(sound.durationLabel, isNotEmpty);
     }
   });
 }

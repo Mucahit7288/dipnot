@@ -77,3 +77,8 @@ Tek kaynak: `lib/core/design/design_config.dart`
 - `flutter test`: Mevcut 42 test + yeni `ui_redesign_v2_test.dart` testleri (WCAG AA kontrast, dokunma hedefi, `2.0x` yazı ölçeği dahil) %100 geçmeli.
 - `flutter build apk --debug`: Başarılı.
 - Android emülatör (`leita_api34`) üzerinde Açık ve Koyu tema ekran görüntüleriyle canlı görsel kontrol ve `logcat` sıfır çökme doğrulaması.
+
+## 9. Ses Sistemi (Mixkit Stüdyo Ses Efekti Yükseltmesi)
+Tek kaynak: `lib/core/audio/sound_catalog.dart` · Depo: `assets/sounds/` ve `android/app/src/main/res/raw/` (tümü 44.1kHz 16-bit PCM mono WAV, `-1 dBFS` normalizasyonlu, tıklama önleyici 5ms fade).
+- **Bildirim Sesleri (5 adet):** *Sayfa Çevirme Çanı* (`1107`), *Sakin Kitap Zili* (`3109`), *Yükselen Çanlar* (`938`), *Pozitif Tını* (`951`), *Başarı Zili* (`600`).
+- **Alarm Sesleri (5 adet):** *Gün Doğumu Melodisi* (`1003`), *Huzurlu Arp Akışı* (`2628`), *Klasik Melodik Saat* (`1058`), *Nazik Çan Alarmı* (`940`), *Sabah Flütü* (`2310`).
