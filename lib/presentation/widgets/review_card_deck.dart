@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design/design_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/source_colors.dart';
@@ -14,10 +15,7 @@ import '../../domain/services/leitner_engine.dart';
 import '../providers/app_providers.dart';
 import 'convert_note_to_task_sheet.dart';
 
-/// Swipeable editorial Leitner review card deck for the Today screen.
-///
-/// Supports drag-right (`Hatırladım`), drag-left (`Tekrar Göster`), subtle stack
-/// depth behind the active card, haptic feedback, and accessible tap buttons.
+/// Swipeable Editorial v2 Leitner review card deck for the Today screen.
 class ReviewCardDeck extends ConsumerStatefulWidget {
   const ReviewCardDeck({
     super.key,
@@ -55,6 +53,7 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
   @override
   Widget build(BuildContext context) {
     final palette = context.dipnotColors;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final note = _topNote;
     final source = ref.watch(sourceRepositoryProvider).getById(note.sourceId);
     final spineColor = sourceSpineColor(source?.colorIndex ?? 0);
@@ -72,15 +71,23 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
             if (widget.cards.length > 1)
               Positioned.fill(
                 top: 10,
-                left: 10,
-                right: 10,
+                left: 12,
+                right: 12,
                 child: ExcludeSemantics(
                   child: IgnorePointer(
                     child: Transform.translate(
                       offset: const Offset(0, 8),
-                      child: Card(
-                        color: palette.secondarySurface,
-                        child: const SizedBox.expand(),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: palette.secondarySurface,
+                          borderRadius: BorderRadius.circular(
+                            DipnotDesignConfig.cardRadius,
+                          ),
+                          border: Border.all(
+                            color: palette.borderSubtle,
+                            width: DipnotDesignConfig.hairline,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -94,38 +101,49 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                     _commitReview(ReviewResult.again),
               },
               child: GestureDetector(
-              onHorizontalDragUpdate: (details) {
-                setState(() => _dragOffset += details.delta.dx);
-              },
-              onHorizontalDragEnd: (details) {
-                if (_dragOffset > 96) {
-                  _commitReview(ReviewResult.remembered);
-                } else if (_dragOffset < -96) {
-                  _commitReview(ReviewResult.again);
-                } else {
-                  setState(() => _dragOffset = 0);
-                }
-              },
-              onHorizontalDragCancel: () => setState(() => _dragOffset = 0),
-              child: AnimatedContainer(
-                duration: _dragOffset == 0
-                    ? const Duration(milliseconds: 220)
-                    : Duration.zero,
-                curve: Curves.easeOutCubic,
-                transform: Matrix4.identity()
-                  ..translateByDouble(_dragOffset, 0, 0, 1)
-                  ..rotateZ(_dragOffset * 0.0005),
-                child: Card(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    side: BorderSide(
+                onHorizontalDragUpdate: (details) {
+                  setState(() => _dragOffset += details.delta.dx);
+                },
+                onHorizontalDragEnd: (details) {
+                  if (_dragOffset > 96) {
+                    _commitReview(ReviewResult.remembered);
+                  } else if (_dragOffset < -96) {
+                    _commitReview(ReviewResult.again);
+                  } else {
+                    setState(() => _dragOffset = 0);
+                  }
+                },
+                onHorizontalDragCancel: () => setState(() => _dragOffset = 0),
+                child: AnimatedContainer(
+                  duration: _dragOffset == 0
+                      ? DipnotDesignConfig.cardSwipeDuration
+                      : Duration.zero,
+                  curve: DipnotDesignConfig.motionCurve,
+                  transform: Matrix4.identity()
+                    ..translateByDouble(_dragOffset, 0, 0, 1)
+                    ..rotateZ(_dragOffset * 0.0005),
+                  decoration: BoxDecoration(
+                    color: palette.cardSurface,
+                    borderRadius:
+                        BorderRadius.circular(DipnotDesignConfig.cardRadius),
+                    border: Border.all(
                       color: isSwipeRight
-                          ? palette.success.withValues(alpha: 0.4 + 0.6 * progress)
+                          ? palette.success
+                              .withValues(alpha: 0.45 + 0.55 * progress)
                           : isSwipeLeft
-                              ? palette.accent.withValues(alpha: 0.4 + 0.6 * progress)
+                              ? palette.accent
+                                  .withValues(alpha: 0.45 + 0.55 * progress)
                               : palette.borderSubtle,
-                      width: (isSwipeRight || isSwipeLeft) ? 1.8 : 1,
+                      width: (isSwipeRight || isSwipeLeft) ? 1.8 : 1.0,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: isDark ? 0.28 : 0.045),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
@@ -136,7 +154,7 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                           children: [
                             Container(
                               width: 4,
-                              height: 16,
+                              height: 18,
                               decoration: BoxDecoration(
                                 color: spineColor,
                                 borderRadius: BorderRadius.circular(2),
@@ -144,21 +162,33 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                             ),
                             const SizedBox(width: 8),
                             Expanded(
-                              child: Text(
-                                [
-                                  source?.title ?? 'Genel Alıntılar',
-                                  if (note.pageNumber.isNotEmpty)
-                                    's. ${note.pageNumber}',
-                                ].join(' · '),
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelLarge
-                                    ?.copyWith(
-                                      color: palette.accent,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                              child: RichText(
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                                text: TextSpan(
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelLarge
+                                      ?.copyWith(
+                                        color: palette.accent,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                  children: [
+                                    TextSpan(
+                                      text: source?.title ?? 'Genel Alıntılar',
+                                    ),
+                                    if (note.pageNumber.isNotEmpty)
+                                      TextSpan(
+                                        text: ' · s. ${note.pageNumber}',
+                                        style: AppTheme.quoteStyle(
+                                          context,
+                                          fontSize: 13,
+                                          italic: true,
+                                          color: palette.textSecondary,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               ),
                             ),
                             if (note.isPinned)
@@ -190,7 +220,9 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                                         ? palette.success
                                         : palette.accent)
                                     .withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius: BorderRadius.circular(
+                                  DipnotDesignConfig.pillRadius,
+                                ),
                               ),
                               child: Text(
                                 isSwipeRight
@@ -209,13 +241,13 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
                         Semantics(
                           button: true,
                           hint: 'Not detayını aç',
                           child: InkWell(
                             onTap: () => context.push('/note/${note.id}'),
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 48),
                               child: Align(
@@ -224,8 +256,8 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                                   note.content,
                                   style: AppTheme.quoteStyle(
                                     context,
-                                    fontSize: 20,
-                                    height: 1.5,
+                                    fontSize: 21,
+                                    height: 1.52,
                                   ),
                                 ),
                               ),
@@ -233,39 +265,79 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                           ),
                         ),
                         if (note.reflection.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
+                          const SizedBox(height: 14),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(14),
+                            child: ColoredBox(
                               color: palette.secondarySurface,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Text(
-                              note.reflection,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodyMedium
-                                  ?.copyWith(color: palette.textPrimary),
+                              child: IntrinsicHeight(
+                                child: Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Container(
+                                      width: 3.5,
+                                      color: palette.accent,
+                                    ),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          10,
+                                          12,
+                                          10,
+                                        ),
+                                        child: Text(
+                                          note.reflection,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.copyWith(
+                                                color: palette.textPrimary,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ],
                         if (note.tags.isNotEmpty) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           Wrap(
                             spacing: 6,
-                            runSpacing: 4,
+                            runSpacing: 6,
                             children: note.tags
                                 .map(
-                                  (tag) => Chip(
-                                    label: Text('#$tag'),
-                                    visualDensity: VisualDensity.compact,
+                                  (tag) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: palette.secondarySurface,
+                                      borderRadius: BorderRadius.circular(
+                                        DipnotDesignConfig.pillRadius,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '#$tag',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: palette.textSecondary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
                                   ),
                                 )
                                 .toList(),
                           ),
                         ],
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 20),
                         LayoutBuilder(
                           builder: (context, constraints) {
                             final useCompactWrap = constraints.maxWidth < 310 ||
@@ -274,11 +346,12 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                               key: const Key('review_again_button'),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                  horizontal: 12,
                                   vertical: 12,
                                 ),
                               ),
-                              onPressed: () => _commitReview(ReviewResult.again),
+                              onPressed: () =>
+                                  _commitReview(ReviewResult.again),
                               child: const FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text('Tekrar Göster', maxLines: 1),
@@ -290,12 +363,16 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                                   showConvertNoteToTaskSheet(context, note),
                               icon: const Icon(Icons.bolt_outlined),
                               tooltip: 'Göreve / Alışkanlığa Çevir',
+                              constraints: const BoxConstraints(
+                                minWidth: DipnotDesignConfig.minTouchTarget,
+                                minHeight: DipnotDesignConfig.minTouchTarget,
+                              ),
                             );
                             final rememberedBtn = FilledButton(
                               key: const Key('review_remembered_button'),
                               style: FilledButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
+                                  horizontal: 12,
                                   vertical: 12,
                                 ),
                               ),
@@ -328,7 +405,7 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                           },
                         ),
                         if (widget.cards.length > 1) ...[
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 12),
                           Center(
                             child: Text(
                               'Sırada ${widget.cards.length - 1} kart daha var · Düğmeleri kullan veya kaydır',
@@ -336,6 +413,7 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                                   .textTheme
                                   .labelSmall
                                   ?.copyWith(color: palette.textSecondary),
+                              textAlign: TextAlign.center,
                             ),
                           ),
                         ],
@@ -344,7 +422,6 @@ class _ReviewCardDeckState extends ConsumerState<ReviewCardDeck> {
                   ),
                 ),
               ),
-            ),
             ),
           ],
         ),
@@ -366,10 +443,10 @@ class _LeitnerBoxPill extends StatelessWidget {
       label: 'Leitner Basamak $clamped / 6',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
           color: palette.secondarySurface,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(DipnotDesignConfig.pillRadius),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -379,9 +456,10 @@ class _LeitnerBoxPill extends StatelessWidget {
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: palette.textSecondary,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
             ),
-            const SizedBox(width: 4),
+            const SizedBox(width: 5),
             ...List.generate(6, (i) {
               final filled = i < clamped;
               return Container(

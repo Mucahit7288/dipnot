@@ -12,6 +12,7 @@ enum _ExportFormat { markdown, json }
 Future<void> showExportDataSheet(BuildContext context, WidgetRef ref) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,

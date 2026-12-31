@@ -18,6 +18,10 @@ void main() {
 
   testWidgets('Phase 2: review card with undo, note edit, linked task, and tag filter',
       (tester) async {
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     final fixedNow = DateTime(2026, 12, 14, 10, 0);
     final store = InMemoryStore(nowProvider: () => fixedNow);
     final todayKey = logicalDateKey(fixedNow, 0);
@@ -52,7 +56,10 @@ void main() {
 
     // 1. Card appears in Today; tapping Hatırladım advances it and shows Undo.
     expect(find.text('Küçük adımlar büyük fark yaratır.'), findsAtLeastNWidgets(1));
-    await tester.tap(find.byKey(const Key('review_remembered_button')));
+    final rememberBtn = find.byKey(const Key('review_remembered_button'));
+    await tester.ensureVisible(rememberBtn);
+    await tester.pumpAndSettle();
+    await tester.tap(rememberBtn);
     await tester.pumpAndSettle();
 
     expect(find.text('Geri Al'), findsOneWidget);

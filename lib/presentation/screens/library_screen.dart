@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/design/design_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/source_colors.dart';
 import '../../domain/models/source.dart';
 import '../providers/app_providers.dart';
+import '../widgets/dipnot_ui_kit.dart';
 import '../widgets/note_card.dart';
 import '../widgets/source_form_dialog.dart';
 
@@ -83,159 +85,203 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     final archivedNotes = ref.watch(archivedNotesProvider);
     final sourceRepo = ref.watch(sourceRepositoryProvider);
     final topTags = _collectTopTags(ref);
+    final totalNotes =
+        counts.values.fold<int>(0, (sum, value) => sum + value);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kütüphane'),
-        actions: [
-          IconButton(
-            key: const Key('create_source_button'),
-            onPressed: () => showSourceFormDialog(context, ref),
-            icon: const Icon(Icons.create_new_folder_outlined),
-            tooltip: 'Yeni Kaynak Ekle',
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.only(
+            bottom: DipnotDesignConfig.listBottomPadding,
           ),
-        ],
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-        children: [
-          TextField(
-            key: const Key('library_search_field'),
-            controller: _searchController,
-            onChanged: (value) =>
-                ref.read(searchQueryProvider.notifier).setQuery(value),
-            decoration: InputDecoration(
-              hintText: 'Not, yorum veya #etiket ara (ör. israr)',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close),
-                      tooltip: 'Aramayı temizle',
-                      onPressed: () {
-                        _searchController.clear();
-                        ref.read(searchQueryProvider.notifier).clear();
-                      },
-                    ),
+          children: [
+            DipnotEditorialHeader(
+              eyebrow: '${sources.length} kaynak · $totalNotes not',
+              title: 'Kütüphane',
+              trailing: DipnotHeaderIconButton(
+                key: const Key('create_source_button'),
+                icon: Icons.create_new_folder_outlined,
+                tooltip: 'Yeni Kaynak Ekle',
+                onPressed: () => showSourceFormDialog(context, ref),
+              ),
             ),
-          ),
-          if (topTags.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 48,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: topTags.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 6),
-                itemBuilder: (context, index) {
-                  final tag = topTags[index];
-                  final tagQuery = '#$tag';
-                  final isSelected = query.trim() == tagQuery;
-                  return FilterChip(
-                    label: Text(tagQuery),
-                    selected: isSelected,
-                    labelStyle: TextStyle(
-                      color:
-                          isSelected ? palette.onAccent : palette.textPrimary,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w500,
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: DipnotDesignConfig.pageHorizontalPadding,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    key: const Key('library_search_field'),
+                    controller: _searchController,
+                    onChanged: (value) =>
+                        ref.read(searchQueryProvider.notifier).setQuery(value),
+                    decoration: InputDecoration(
+                      hintText: 'Not, yorum veya #etiket ara (ör. israr)',
+                      prefixIcon: const Icon(Icons.search),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          DipnotDesignConfig.pillRadius,
+                        ),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          DipnotDesignConfig.pillRadius,
+                        ),
+                        borderSide: BorderSide(color: palette.borderSubtle),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(
+                          DipnotDesignConfig.pillRadius,
+                        ),
+                        borderSide:
+                            BorderSide(color: palette.accent, width: 1.5),
+                      ),
+                      suffixIcon: query.isEmpty
+                          ? null
+                          : IconButton(
+                              icon: const Icon(Icons.close),
+                              tooltip: 'Aramayı temizle',
+                              onPressed: () {
+                                _searchController.clear();
+                                ref.read(searchQueryProvider.notifier).clear();
+                              },
+                            ),
                     ),
-                    onSelected: (selected) {
-                      final next = selected ? tagQuery : '';
-                      _searchController.text = next;
-                      ref.read(searchQueryProvider.notifier).setQuery(next);
-                    },
-                  );
-                },
+                  ),
+                  if (topTags.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 48,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: topTags.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 6),
+                        itemBuilder: (context, index) {
+                          final tag = topTags[index];
+                          final tagQuery = '#$tag';
+                          final isSelected = query.trim() == tagQuery;
+                          return FilterChip(
+                            label: Text(tagQuery),
+                            selected: isSelected,
+                            labelStyle: TextStyle(
+                              color: isSelected
+                                  ? palette.onAccent
+                                  : palette.textPrimary,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                            ),
+                            onSelected: (selected) {
+                              final next = selected ? tagQuery : '';
+                              _searchController.text = next;
+                              ref
+                                  .read(searchQueryProvider.notifier)
+                                  .setQuery(next);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  if (query.trim().isNotEmpty) ...[
+                    Text(
+                      'Arama Sonuçları (${searchResults.length})',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: palette.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (searchResults.isEmpty)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            'Eşleşen bir not bulunamadı.',
+                            style: TextStyle(color: palette.textSecondary),
+                          ),
+                        ),
+                      )
+                    else
+                      ...searchResults.map(
+                        (note) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: NotePreviewCard(
+                            note: note,
+                            source: sourceRepo.getById(note.sourceId),
+                            onTap: () => context.push('/note/${note.id}'),
+                          ),
+                        ),
+                      ),
+                  ] else ...[
+                    SegmentedButton<_LibrarySegment>(
+                      segments: const [
+                        ButtonSegment(
+                          value: _LibrarySegment.sources,
+                          label: Text('Kaynaklar'),
+                        ),
+                        ButtonSegment(
+                          value: _LibrarySegment.archive,
+                          label: Text('Arşiv'),
+                        ),
+                      ],
+                      selected: {_segment},
+                      onSelectionChanged: (v) =>
+                          setState(() => _segment = v.first),
+                    ),
+                    const SizedBox(height: 14),
+                    if (_segment == _LibrarySegment.sources)
+                      ...sources.map(
+                        (source) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _SourceShelfCard(
+                            source: source,
+                            noteCount: counts[source.id] ?? 0,
+                            onTap: () =>
+                                context.push('/library/source/${source.id}'),
+                            onEdit: () => showSourceFormDialog(
+                              context,
+                              ref,
+                              existing: source,
+                            ),
+                            onDelete: source.isSystem
+                                ? null
+                                : () => _confirmDeleteSource(source),
+                          ),
+                        ),
+                      )
+                    else if (archivedNotes.isEmpty)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Text(
+                            'Arşivlenmiş notun yok. Bir notun detay ekranından "Arşivle" seçeneğini kullanabilirsin.',
+                            style: TextStyle(color: palette.textSecondary),
+                          ),
+                        ),
+                      )
+                    else
+                      ...archivedNotes.map(
+                        (note) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: NotePreviewCard(
+                            note: note,
+                            source: sourceRepo.getById(note.sourceId),
+                            onTap: () => context.push('/note/${note.id}'),
+                          ),
+                        ),
+                      ),
+                  ],
+                ],
               ),
             ),
           ],
-          const SizedBox(height: 14),
-          if (query.trim().isNotEmpty) ...[
-            Text(
-              'Arama Sonuçları (${searchResults.length})',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: palette.textSecondary,
-                    fontWeight: FontWeight.w700,
-                  ),
-            ),
-            const SizedBox(height: 10),
-            if (searchResults.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text(
-                    'Eşleşen bir not bulunamadı.',
-                    style: TextStyle(color: palette.textSecondary),
-                  ),
-                ),
-              )
-            else
-              ...searchResults.map(
-                (note) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: NotePreviewCard(
-                    note: note,
-                    source: sourceRepo.getById(note.sourceId),
-                    onTap: () => context.push('/note/${note.id}'),
-                  ),
-                ),
-              ),
-          ] else ...[
-            SegmentedButton<_LibrarySegment>(
-              segments: const [
-                ButtonSegment(
-                  value: _LibrarySegment.sources,
-                  label: Text('Kaynaklar'),
-                ),
-                ButtonSegment(
-                  value: _LibrarySegment.archive,
-                  label: Text('Arşiv'),
-                ),
-              ],
-              selected: {_segment},
-              onSelectionChanged: (v) => setState(() => _segment = v.first),
-            ),
-            const SizedBox(height: 14),
-            if (_segment == _LibrarySegment.sources)
-              ...sources.map(
-                (source) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _SourceShelfCard(
-                    source: source,
-                    noteCount: counts[source.id] ?? 0,
-                    onTap: () => context.push('/library/source/${source.id}'),
-                    onEdit: () =>
-                        showSourceFormDialog(context, ref, existing: source),
-                    onDelete: source.isSystem
-                        ? null
-                        : () => _confirmDeleteSource(source),
-                  ),
-                ),
-              )
-            else if (archivedNotes.isEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Text(
-                    'Arşivlenmiş notun yok. Bir notun detay ekranından "Arşivle" seçeneğini kullanabilirsin.',
-                    style: TextStyle(color: palette.textSecondary),
-                  ),
-                ),
-              )
-            else
-              ...archivedNotes.map(
-                (note) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: NotePreviewCard(
-                    note: note,
-                    source: sourceRepo.getById(note.sourceId),
-                    onTap: () => context.push('/note/${note.id}'),
-                  ),
-                ),
-              ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -264,6 +310,13 @@ class _SourceShelfCard extends StatelessWidget {
     final iconFg = sourceSpineIconColor(source.colorIndex, brightness);
     return Card(
       clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(DipnotDesignConfig.bentoRadius),
+        side: BorderSide(
+          color: palette.borderSubtle,
+          width: DipnotDesignConfig.hairline,
+        ),
+      ),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,14 +329,20 @@ class _SourceShelfCard extends StatelessWidget {
                 child: InkWell(
                   onTap: onTap,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+                    padding: const EdgeInsets.fromLTRB(12, 14, 8, 14),
                     child: Row(
                       children: [
-                        CircleAvatar(
-                          backgroundColor: iconFg.withValues(alpha: 0.16),
-                          foregroundColor: iconFg,
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: iconFg.withValues(alpha: 0.14),
+                            shape: BoxShape.circle,
+                          ),
                           child: Icon(
                             sourceTypeIcon(source.type),
+                            size: 20,
+                            color: iconFg,
                             semanticLabel: sourceTypeLabel(source.type),
                           ),
                         ),
@@ -299,21 +358,57 @@ class _SourceShelfCard extends StatelessWidget {
                                   fontWeight: FontWeight.w700,
                                   fontSize: 15,
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                [
-                                  if (!source.isSystem)
-                                    sourceTypeLabel(source.type),
-                                  if (source.author.isNotEmpty) source.author,
-                                  '$noteCount not',
-                                ].join(' · '),
-                                style: TextStyle(
-                                  color: palette.textSecondary,
-                                  fontSize: 13,
-                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      [
+                                        if (!source.isSystem)
+                                          sourceTypeLabel(source.type),
+                                        if (source.author.isNotEmpty)
+                                          source.author,
+                                      ].join(' · '),
+                                      style: TextStyle(
+                                        color: palette.textSecondary,
+                                        fontSize: 12.5,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  if (!source.isSystem &&
+                                      source.author.isNotEmpty)
+                                    const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: palette.secondarySurface,
+                                      borderRadius: BorderRadius.circular(
+                                        DipnotDesignConfig.pillRadius,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '$noteCount not',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .labelSmall
+                                          ?.copyWith(
+                                            color: palette.textSecondary,
+                                            fontWeight: FontWeight.w700,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -332,6 +427,10 @@ class _SourceShelfCard extends StatelessWidget {
                 color: palette.textSecondary,
               ),
               tooltip: '${source.title} kaynağını düzenle',
+              constraints: const BoxConstraints(
+                minWidth: DipnotDesignConfig.minTouchTarget,
+                minHeight: DipnotDesignConfig.minTouchTarget,
+              ),
             ),
             if (onDelete != null)
               IconButton(
@@ -342,6 +441,10 @@ class _SourceShelfCard extends StatelessWidget {
                   color: palette.textSecondary,
                 ),
                 tooltip: '${source.title} kaynağını sil',
+                constraints: const BoxConstraints(
+                  minWidth: DipnotDesignConfig.minTouchTarget,
+                  minHeight: DipnotDesignConfig.minTouchTarget,
+                ),
               ),
             Padding(
               padding: const EdgeInsets.only(right: 6),

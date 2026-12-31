@@ -31,6 +31,7 @@ Future<void> showQuickCaptureSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
@@ -441,6 +442,7 @@ class _QuickCaptureSheetState extends ConsumerState<_QuickCaptureSheet> {
                 Expanded(
                   child: DropdownButtonFormField<String>(
                     initialValue: validSourceId,
+                    isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Kaynak / Kitap',
                     ),

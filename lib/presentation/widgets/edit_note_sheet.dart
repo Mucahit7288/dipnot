@@ -8,6 +8,7 @@ import '../providers/app_providers.dart';
 Future<void> showEditNoteSheet(BuildContext context, Note note) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
@@ -108,6 +109,7 @@ class _EditNoteSheetState extends ConsumerState<_EditNoteSheet> {
           const SizedBox(height: 14),
           DropdownButtonFormField<String>(
             initialValue: validSourceId,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Kaynak / Kitap'),
             items: sources
                 .map(

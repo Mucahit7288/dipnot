@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Semantic color tokens for Dipnot's warm editorial light and dark palettes.
+/// Both palettes enforce WCAG AA+ contrast for primary and secondary ink.
 @immutable
 class DipnotColors extends ThemeExtension<DipnotColors> {
   const DipnotColors({
@@ -26,27 +27,27 @@ class DipnotColors extends ThemeExtension<DipnotColors> {
   final Color borderSubtle;
 
   static const light = DipnotColors(
-    background: Color(0xFFFAF7F2),
-    cardSurface: Color(0xFFFFFFFF),
-    secondarySurface: Color(0xFFF2ECE1),
-    textPrimary: Color(0xFF1F1D1A),
-    textSecondary: Color(0xFF6B655D),
+    background: Color(0xFFF8F4EC),
+    cardSurface: Color(0xFFFFFCF7),
+    secondarySurface: Color(0xFFEFE8DC),
+    textPrimary: Color(0xFF1B1916),
+    textSecondary: Color(0xFF5E574E),
     accent: Color(0xFF9E4728),
     onAccent: Color(0xFFFFFFFF),
-    success: Color(0xFF2E6B49),
-    borderSubtle: Color(0xFFE5DDD0),
+    success: Color(0xFF2D6A4A),
+    borderSubtle: Color(0xFFE3DACB),
   );
 
   static const dark = DipnotColors(
-    background: Color(0xFF161513),
-    cardSurface: Color(0xFF211F1C),
-    secondarySurface: Color(0xFF2C2925),
-    textPrimary: Color(0xFFF2EDE4),
-    textSecondary: Color(0xFFA69F95),
-    accent: Color(0xFFD98A54),
-    onAccent: Color(0xFF161513),
-    success: Color(0xFF5FA87D),
-    borderSubtle: Color(0xFF35312C),
+    background: Color(0xFF12110F),
+    cardSurface: Color(0xFF1C1A17),
+    secondarySurface: Color(0xFF26231F),
+    textPrimary: Color(0xFFF4EFE6),
+    textSecondary: Color(0xFFAEA69B),
+    accent: Color(0xFFE08E57),
+    onAccent: Color(0xFF141210),
+    success: Color(0xFF63B082),
+    borderSubtle: Color(0xFF332F29),
   );
 
   @override

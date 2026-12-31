@@ -18,6 +18,10 @@ void main() {
   testWidgets(
       'Phase 3a: overdue badge, 60-day habit heatmap, task editing, and Tab 3 schedule',
       (tester) async {
+    tester.view.physicalSize = const Size(412, 892);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     final fixedNow = DateTime(2026, 12, 14, 10, 0);
     final store = InMemoryStore(nowProvider: () => fixedNow);
     final todayKey = logicalDateKey(fixedNow, 0);
@@ -50,7 +54,10 @@ void main() {
     expect(find.text('Her akşam 10 sayfa oku'), findsOneWidget);
 
     // Tap the habit to open TaskDetailSheet with 60-day heatmap.
-    await tester.tap(find.text('Her akşam 10 sayfa oku'));
+    final habitFinder = find.text('Her akşam 10 sayfa oku');
+    await tester.ensureVisible(habitFinder);
+    await tester.pumpAndSettle();
+    await tester.tap(habitFinder);
     await tester.pumpAndSettle();
 
     expect(find.text('Son 60 Günlük Geçmiş'), findsOneWidget);
