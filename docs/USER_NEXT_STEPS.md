@@ -6,18 +6,13 @@ Bu doküman, sen yokken tamamlanan **Faz 1 → Faz 6** geliştirme ve yerel doğ
 
 ## 1. Git Uzak Depo (`origin`) ve Branch Durumu
 
-Her faz kendi branch'inde geliştirilip `main` içine `--no-ff` ile birleştirildi. Mevcut branch'leri görmek için:
+> **Tamamlandı:** Her faz kendi branch'inde geliştirilip `main` içine `--no-ff` ile birleştirildi; `main` ve tüm faz branch'leri `origin` (GitHub) deposuna gönderildi.
+
+Mevcut branch'leri görmek için:
 
 ```powershell
 git branch -a
 git log --graph --oneline -n 20
-```
-
-İstersen tüm branch'leri GitHub/uzak depoya gönderebilirsin:
-
-```powershell
-git push origin main
-git push origin --all
 ```
 
 ---
@@ -96,8 +91,8 @@ Emülatör üzerinde kamera/mikrofon donanım kısıtları olabileceğinden aşa
 
 1. **Kamera OCR (Faz 4):** Kitap sayfası çekip Türkçe tireleme temizliğinin (`alışkan-\nlıklar`) düzgün çalıştığını doğrula.
 2. **Sesli Dikte (Faz 4):** Türkçe mikrofon izni verip hızlı dikteyi dene.
-3. **Özel Bildirim & Alarm Sesleri (Faz 3b / 6):**
-   - `Ayarlar > Bildirimler & Özel Sesler` altından 3 bildirim + 3 alarm sesini önizle ve **Test Bildirimi Gönder**'e bas.
+3. **Özel Bildirim & Alarm Sesleri ve Yeni Marka Logosu (Faz 3b / 5 / 6):**
+   - `Ayarlar > Bildirimler & Özel Sesler` altından **5 bildirim + 5 alarm** Mixkit stüdyo sesini önizle ve **Test Bildirimi Gönder**'e basarak yeni `ic_stat_dipnot` durum çubuğu simgesini doğrula.
    - **Tam Ekran Alarmı Önizle** ile alarm ekranını test et.
    - Android 14+ cihazda **Tam Dakika Zamanlama** anahtarını ve telefon markana göre **Pil Optimizasyonu Rehberi** adımlarını kontrol et.
 4. **Ana Ekran Widget'ı (Faz 6):**
@@ -109,12 +104,13 @@ Emülatör üzerinde kamera/mikrofon donanım kısıtları olabileceğinden aşa
 
 1. **Hukukçu Onayı (PRD §8.3):** `lib/presentation/screens/kvkk_screen.dart` ve `hosting/public/kvkk.html` metinlerini 2024 KVKK yurt dışı aktarım hükümlerine göre bir hukukçuya incelet.
 2. **Android Release İmzalama:**
-   - `android/key.properties` ve `.jks` keystore oluştur, `android/app/build.gradle.kts` içindeki `release` signing config'ini debug yerine kendi keystore'una bağla.
+   - Gradle `key.properties` okuma altyapısı ([build.gradle.kts](file:///c:/projeler/dipnot/android/app/build.gradle.kts)) ve şablon ([key.properties.example](file:///c:/projeler/dipnot/android/key.properties.example)) hazırlandı.
+   - Kendi `.jks` keystore dosyanı üretip `android/key.properties` oluşturduğunda release derlemeleri otomatik olarak senin anahtarınla imzalanır.
    - `flutter build appbundle --release` ile `.aab` üret.
 3. **Google Play Beyanları:**
    - **Data Safety (Veri Güvenliği):** Hesap silme web URL'sini ekle; analitiklerin varsayılan kapalı (opt-in) olduğunu belirt.
    - **Android 14+ `USE_FULL_SCREEN_INTENT`:** Play Store'da yalnızca tam ekran alarm V1.1'de açılacaksa ilgili izin beyanını doldur (veya V1 yayınında sadece standart bildirim tercih ediyorsan Manifest'ten `USE_FULL_SCREEN_INTENT` satırını V1.1'e kadar çıkar).
 4. **iOS Yayını (macOS / Xcode üzerinden):**
-   - `ios/Runner/Info.plist` içine Kamera (`NSCameraUsageDescription`), Mikrofon (`NSMicrophoneUsageDescription`), Konuşma Tanıma (`NSSpeechRecognitionUsageDescription`), `FirebaseAnalyticsCollectionEnabled = NO`, `FirebaseCrashlyticsCollectionEnabled = NO` anahtarlarını ekle.
+   - `ios/Runner/Info.plist` izin (`NSCameraUsageDescription`, `NSMicrophoneUsageDescription`, `NSSpeechRecognitionUsageDescription`) ve gizlilik (`FirebaseAnalyticsCollectionEnabled = NO`, `FirebaseCrashlyticsCollectionEnabled = NO`) anahtarları eklendi.
    - Sign in with Apple capability'sini Xcode'da aç ve `functions/index.js` içindeki `deleteAccount` fonksiyonuna gerekiyorsa Apple `/auth/revoke` adımı için Secret Manager anahtarını bağla (PRD §8.2).
    - App Store Connect **Privacy Labels** formunu doldur ve mağaza ekran görüntülerini hazırla.
