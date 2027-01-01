@@ -49,6 +49,16 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Dipnot, kitap sayfalarından metin taramak (cihaz içi OCR) için kameraya erişim ister.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Dipnot, sesli dikte ile hızlı not yakalayabilmen için mikrofona erişim ister.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Dipnot, söylediğin alıntıları metne dönüştürmek için konuşma tanıma servisini kullanır.</string>
+	<key>FirebaseAnalyticsCollectionEnabled</key>
+	<false/>
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

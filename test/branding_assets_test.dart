@@ -73,5 +73,25 @@ void main() {
         expect(round.lengthSync(), greaterThan(500));
       }
     });
+
+    test('iOS Info.plist includes required permissions and opt-in privacy keys', () {
+      final plist = File('ios/Runner/Info.plist').readAsStringSync();
+      expect(plist, contains('NSCameraUsageDescription'));
+      expect(plist, contains('NSMicrophoneUsageDescription'));
+      expect(plist, contains('NSSpeechRecognitionUsageDescription'));
+      expect(plist, contains('FirebaseAnalyticsCollectionEnabled'));
+      expect(plist, contains('FirebaseCrashlyticsCollectionEnabled'));
+    });
+
+    test('Android release signing reads optional key.properties and ignores secrets', () {
+      final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+      expect(gradle, contains('key.properties'));
+      expect(gradle, contains('signingConfigs.getByName("release")'));
+      expect(File('android/key.properties.example').existsSync(), isTrue);
+
+      final gitignore = File('.gitignore').readAsStringSync();
+      expect(gitignore, contains('/android/key.properties'));
+      expect(gitignore, contains('*.jks'));
+    });
   });
 }
