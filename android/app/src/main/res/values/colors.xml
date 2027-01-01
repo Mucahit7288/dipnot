@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dipnot_accent">#9E4728</color>
+    <color name="dipnot_splash_bg_light">#F8F4EC</color>
+    <color name="dipnot_splash_bg_dark">#12110F</color>
+</resources>

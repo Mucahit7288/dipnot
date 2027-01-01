@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -31,6 +32,9 @@ class NotificationPlannerService {
     this.onPayloadTap,
   }) : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
+  static const String _androidNotificationIcon = 'ic_stat_dipnot';
+  static const Color _androidNotificationColor = Color(0xFF9E4728);
+
   final FlutterLocalNotificationsPlugin _plugin;
   void Function(String payload)? onPayloadTap;
 
@@ -57,7 +61,7 @@ class NotificationPlannerService {
       final tzInfo = await FlutterTimezone.getLocalTimezone();
       tz.setLocalLocation(tz.getLocation(tzInfo.identifier));
 
-      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      const androidInit = AndroidInitializationSettings(_androidNotificationIcon);
       const darwinInit = DarwinInitializationSettings(
         requestAlertPermission: false,
         requestBadgePermission: false,
@@ -203,6 +207,8 @@ class NotificationPlannerService {
             channelId,
             channelName,
             channelDescription: 'Dipnot tekrar ve alışkanlık bildirimleri',
+            icon: _androidNotificationIcon,
+            color: _androidNotificationColor,
             importance: entry.isAlarm ? Importance.max : Importance.high,
             priority: entry.isAlarm ? Priority.max : Priority.high,
             sound: RawResourceAndroidNotificationSound(sound.androidRawResource),
@@ -255,6 +261,8 @@ class NotificationPlannerService {
       android: AndroidNotificationDetails(
         'dipnot_test_${sound.id}',
         'Dipnot Test (${sound.title})',
+        icon: _androidNotificationIcon,
+        color: _androidNotificationColor,
         importance: Importance.high,
         priority: Priority.high,
         sound: RawResourceAndroidNotificationSound(sound.androidRawResource),
@@ -292,6 +300,8 @@ class NotificationPlannerService {
       android: AndroidNotificationDetails(
         'dipnot_alarm_${sound.id}',
         'Dipnot Tam Ekran Alarmlar (${sound.title})',
+        icon: _androidNotificationIcon,
+        color: _androidNotificationColor,
         importance: Importance.max,
         priority: Priority.max,
         sound: RawResourceAndroidNotificationSound(sound.androidRawResource),

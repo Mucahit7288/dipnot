@@ -31,6 +31,13 @@
   - [x] `test/domain/notification_plan_builder_test.dart` 5+5 sayı ve `RIFF/WAVE` başlık doğrulamasıyla güncellendi.
   - [x] `flutter analyze --no-pub` (0 sorun), `flutter test --no-pub` (**43 / 43 geçti**), `flutter build apk --debug` (başarılı).
   - [x] Emülatörde (`leita_api34`) koyu mod `SoundPickerSheet`, `Ayarlar` ve cilalı açık mod `Bugün` ekran görüntüleriyle canlı doğrulandı.
+- [x] **Faz 6 — Marka İkonları, Açılış Ekranı & Bildirim Logosu (`feat/brand-icons-splash-and-notifications`):**
+  - [x] Dipnot Editorial v2 marka amblemi (yer imi + dipnot çizgileri ve nokta, `#9E4728` terracotta & `#FAF7F2` krem) oluşturuldu.
+  - [x] Android Adaptive Icon (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, Android 13+ `ic_launcher_monochrome.xml`), `mipmap-anydpi-v26/ic_launcher{,_round}.xml` ve 5 yoğunlukta eski raster PNG'ler üretildi.
+  - [x] Açık (`#F8F4EC`) ve Koyu (`#12110F`) açılış (splash) ekranları ile Android 12+ `values-v31` / `values-night-v31` `LaunchTheme` eklendi.
+  - [x] Saf beyaz monokrom bildirim simgesi (`ic_stat_dipnot.xml`) oluşturuldu, R8 `keep.xml`, `AndroidManifest.xml` ve `NotificationPlannerService` içine `#9E4728` vurgu rengiyle bağlandı.
+  - [x] Ana ekran widget başlığına `ic_dipnot_mark_accent.xml` eklendi; iOS `AppIcon.appiconset` (15 dosya, opak) ve `LaunchImage.imageset` (3 dosya) güncellendi.
+  - [x] `test/branding_assets_test.dart` eklendi; `flutter analyze --no-pub` (0 sorun), `flutter test --no-pub` (**48 / 48 geçti**), `flutter build apk --release` (`99.8 MB`) doğrulandı.
 
 ## Yakalanan & Düzeltilen Gerçek Mobil Hatalar
 1. `dateKeyFromDate` → `dateKey` çağrısı (`dipnot_ui_kit.dart`).
