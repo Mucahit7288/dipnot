@@ -1,5 +1,26 @@
 # Dipnot
 
+> **Editorial Book Notes, Spaced Repetition & Habit Capture** · Built with **Flutter**, **Riverpod**, and **go_router**.
+
+## English Summary
+
+**Dipnot** is an **offline-first** Flutter mobile app that captures book highlights and memorable quotes, keeps them alive with a **Leitner spaced-repetition engine**, and turns ideas into actionable **habits and daily tasks** with one tap.
+
+### Key Highlights
+- **Structured Reading Capture:** Quick-capture modal (`+`) to store quotes, page notes, and reflections linked cleanly to source books.
+- **Leitner Spaced-Repetition Engine:** Resurfaces saved notes on proven review intervals so insights move from passive reading into lasting recall.
+- **Note-to-Habit / Task Conversion:** Transforms meaningful passages directly into daily tasks and streak-tracked habits.
+- **WCAG AA+ Warm Editorial UI:** Custom light/dark editorial typography, 3-tab `go_router` shell (`Today`, `Library`, `Settings`), and Turkish-aware search normalization.
+- **Architecture & Stack:** Layered clean architecture (`core/`, `data/`, `domain/`, `presentation/`) using `Flutter`, `Dart`, `Riverpod`, `go_router`, and an offline-first repository interface ready for Firebase/Firestore sync.
+
+> **License / Usage Notice:** Source-available for portfolio review and engineering evaluation — **All rights reserved**. Please do not redistribute or republish commercially without permission.
+
+---
+
+## Türkçe Detay
+
+# Dipnot
+
 Okuduğun kitaplardan aldığın notları ve güzel sözleri yakalayan, aralıklı tekrarla (Leitner) zihninde canlı tutan ve tek dokunuşla görev/alışkanlığa dönüştüren Flutter mobil uygulaması.
 
 **"Yakala → Aralıklı Tekrarla Zihninde Canlı Tut → Tek Dokunuşla Aksiyona Çevir."**
